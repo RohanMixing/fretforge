@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FretForge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, focused practice tool, a guitar on a dark stage
+   IDEA: the instrument's own rosewood neck is the whole interface
+   PICTURE: full-width fretboard with nickel frets, pearl inlays, bone nut
+   COLOUR and TYPE: walnut ground, rosewood, pearl, sunburst orange; Archivo Narrow + Inter
+   LAYOUT: slim bar, big prompt, board across the width, note keys below */
+:root{color-scheme:light dark;--bg:light-dark(#efe6d8,#17120f);--panel:light-dark(#fffaf2,#231b16);--ink:light-dark(#22170f,#f3e9dc);--mute:light-dark(#6d5a4a,#b5a291);--line:light-dark(#d6c7b2,#3d3027);--acc:#e0602a;--ok:#2aa866;--bad:#e5484d;--fret:#d3ccc1;--pearl:#efe8da}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#app{max-width:1240px;margin:0 auto;padding:10px max(3vw,10px) 16px;display:flex;flex-direction:column;gap:10px;min-height:100svh}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font:700 20px/1 'Archivo Narrow',sans-serif;letter-spacing:.01em;margin-inline-end:auto}
+.brand span{color:var(--acc)}
+@media(max-width:960px){.lg{display:none}}
+@media(min-width:701px){.top{flex-wrap:nowrap}}
+.tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:none;border-radius:999px;padding:0 16px;min-height:38px;cursor:pointer;font-weight:600;color:var(--mute)}
+.tabs button.on{background:var(--acc);color:#fff}
+.hud{display:flex;gap:12px;align-items:center;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}
+.hud b{color:var(--ink);font-size:16px}
+.hud .mul{color:var(--acc)}
+.hearts{color:var(--bad);letter-spacing:1px;font-variant-emoji:text}
+.lvl{color:var(--acc)}
+.icon{min-width:44px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;cursor:pointer;font-weight:600;font-size:14px}
+@media(max-width:700px){.icon span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.icon{padding:0}}
+.prompt{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.q{font:700 clamp(34px,6vw,52px)/1.05 'Archivo Narrow',sans-serif;min-width:2.2ch}
+.sub{color:var(--mute);font-size:16px;flex:1}
+.sub b{color:var(--ink)}
+.sub.warn{color:var(--bad)}
+.ghost{border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer;font-weight:600}
+.prog{height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.timer{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.timer i{display:block;height:100%;width:100%;background:var(--ok);border-radius:6px}
+.nums,.board{display:grid}
+.nums{font:600 12px/1 Inter,sans-serif;color:var(--mute);text-align:center;margin-bottom:6px}
+.board{grid-template-rows:repeat(6,1fr);height:clamp(168px,46vh,340px);background:linear-gradient(180deg,#4d2d1c,#36200f 50%,#4d2d1c);border-radius:6px;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+.c{position:relative;z-index:1;border:0;padding:0;background:transparent;cursor:pointer;border-inline-end:3px solid var(--fret);display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.c:active{background:rgba(255,255,255,.1)}
+.c.open{background:var(--bg);border-inline-end:8px solid #ece4d2}
+.c::before{content:'';position:absolute;inset-inline-start:0;inset-inline-end:-3px;top:50%;height:var(--t);transform:translateY(-50%);background:linear-gradient(#f1ede6,#9d968b);box-shadow:0 1px 1px rgba(0,0,0,.45);transition:opacity .2s}
+.c.open::before{inset-inline-end:-8px}
+.c.off{background:rgba(0,0,0,.4)}
+.c.open.off{background:var(--bg);opacity:.5}
+.c.dim::before{opacity:.3}
+.c.tgt::before{background:linear-gradient(#ffd9c4,var(--acc));box-shadow:0 0 10px var(--acc)}
+.inl{grid-row:3/5;z-index:0;pointer-events:none;display:grid;place-items:center}
+.inl.d1{grid-row:1/3}.inl.d2{grid-row:5/7}
+.inl i{width:clamp(8px,1.5vw,15px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--pearl) 45%,#c4b9a6)}
+.dot{position:absolute;z-index:3;width:clamp(20px,3.4vw,34px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:700 clamp(10px,1.4vw,14px)/1 'Archivo Narrow',sans-serif;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.dot.hint{background:rgba(42,168,102,.35);border:3px solid var(--ok)}
+.dot.q{background:var(--acc);animation:pulse .9s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.18);box-shadow:0 0 16px var(--acc)}}
+@media(prefers-reduced-motion:reduce){.dot.q{animation:none}.prog i{transition:none}}
+.keys{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px}
+.keys button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font:700 15px/1.1 'Archivo Narrow',sans-serif;padding:2px}
+.keys button.nat{font-size:18px}
+.keys button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.keys button.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.hint-p{display:none;color:var(--mute);font-size:14px;margin:0}
+@media(orientation:portrait) and (max-width:600px){.hint-p{display:block}}
+@media(max-width:600px){.keys{grid-template-columns:repeat(6,minmax(0,1fr))}.brand{font-size:18px}}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(10,6,4,.6);display:grid;place-items:center;padding:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;width:min(660px,100%);max-height:92svh;overflow:auto;padding:20px}
+.card h2{font:700 28px/1.05 'Archivo Narrow',sans-serif;margin:0 0 14px}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row>span{color:var(--mute);font-size:14px}
+.seg,.chips{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.chips button{min-height:40px;min-width:44px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+.seg button.on,.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+select{min-height:40px;border-radius:9px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.card .acts{position:sticky;bottom:-20px;background:var(--panel);padding:12px 0 6px;margin-bottom:-6px;box-shadow:0 -10px 12px -10px rgba(0,0,0,.25)}
+.pri{background:var(--acc);border:0;color:#fff;border-radius:10px;min-height:44px;padding:0 20px;font-weight:600;cursor:pointer}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:14px}
+.big em{display:block;font-style:normal;font-size:12px;margin-top:4px;white-space:nowrap}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.card h3{font:700 18px/1.2 'Archivo Narrow',sans-serif;margin:18px 0 8px}
+.trend{display:flex;align-items:flex-end;gap:2px;height:90px;background:var(--bg);border-radius:10px;padding:8px}
+.trend i{flex:1;min-height:3px;border-radius:2px 2px 0 0;background:var(--ok)}
+.trend i.x{background:var(--bad)}
+.legend{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:4px}
+.srow{display:grid;grid-template-columns:4.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.srow .tr{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.srow .tr i{display:block;height:100%;border-radius:6px}
+.srow span:last-child{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.verdict{background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
+.big div{background:var(--bg);border-radius:12px;padding:12px}
+.big b{display:block;font:700 clamp(26px,6vw,36px)/1 'Archivo Narrow',sans-serif;white-space:nowrap}
+.big span{color:var(--mute);font-size:13px}
+.weak{margin:0;padding:0;list-style:none}
+.weak li{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.weak li b{color:var(--bad);white-space:nowrap}
+.note{color:var(--mute);font-size:13px;margin:6px 0 0}
+.card.wide{width:min(780px,100%)}
+.play{display:flex;flex-direction:column;gap:10px}
+.cd{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(20,12,8,.55);border-radius:6px;pointer-events:none}
+.cd b{font:700 clamp(72px,16vw,140px)/1 'Archivo Narrow',sans-serif;color:#fff;text-shadow:0 0 30px var(--acc)}
+.cd b.pop{animation:pop .9s ease-out}
+.cd b.stage{font-size:clamp(34px,7vw,60px);text-align:center;padding:0 12px}
+@keyframes pop{from{transform:scale(1.6);opacity:0}25%{opacity:1}to{transform:scale(.9);opacity:.85}}
+@media(prefers-reduced-motion:reduce){.cd b.pop{animation:none}}
+.home{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(18px,4vw,56px);align-items:center;padding-block:8px}
+@media(max-width:640px){.home{grid-template-columns:minmax(0,1fr);align-items:start;align-content:start;flex:none;padding-top:16px}}
+.play.name .board{height:clamp(140px,34vh,300px)}
+@media(max-height:440px){.play{gap:6px}.q{font-size:34px}#app{padding-top:6px}}
+.hero h1{font:700 clamp(44px,7.5vw,72px)/1 'Archivo Narrow',sans-serif;margin:12px 0 8px;letter-spacing:-.01em}
+.hero h1 span{color:var(--acc)}
+.tag{margin:0 0 16px;color:var(--mute);font-size:17px;max-width:30ch}
+.today{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.today b{color:var(--ink)}
+.menu{display:flex;flex-direction:column;gap:10px}
+.mode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;width:100%;padding:14px 18px;min-height:72px;border-radius:14px;border:1px solid var(--line);background:var(--panel);cursor:pointer;box-shadow:0 2px 0 var(--line)}
+.mode:hover{border-color:var(--acc)}
+.mode b{font:700 23px/1.1 'Archivo Narrow',sans-serif}
+.mode span{grid-column:1;color:var(--mute);font-size:14px}
+.mode i{grid-row:1/3;grid-column:2;align-self:center;font:700 28px/1 'Archivo Narrow',sans-serif;color:var(--acc);font-style:normal}
+.chrow{display:flex;gap:8px;flex-wrap:wrap}
+.chrow .icon span{position:static;width:auto;height:auto;clip:auto}
+.chrow .icon{padding:0 14px}
+.toggle em{font-style:normal;color:var(--mute)}
+.toggle.on{border-color:var(--acc)}.toggle.on em{color:var(--acc)}
+.soon{border:1px dashed var(--line);border-radius:14px;padding:12px;color:var(--mute);font-size:14px;text-align:center}
+.hhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.hhead h2{margin:0}
+.fig{position:relative;height:170px;background:var(--bg);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.day{display:grid;grid-template-columns:minmax(0,1fr) 4.5em 4.5em 1em;gap:10px;align-items:center;width:100%;text-align:left;padding:10px 8px;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;min-height:52px;font-variant-numeric:tabular-nums}
+.day:hover{background:var(--bg)}
+.day small{display:block;color:var(--mute);font-size:13px}
+.day b{text-align:right;white-space:nowrap}
+.day i{color:var(--mute);font-style:normal}
+.rnd{display:grid;grid-template-columns:3.5em minmax(0,1fr) 4em 4.5em;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.rnd span:nth-child(n+3){text-align:right;white-space:nowrap}
+.rnd small{color:var(--mute)}
+.danger{background:var(--bad)!important;color:#fff!important;border-color:var(--bad)!important}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes splash{0%{opacity:0}25%{opacity:1}75%{opacity:1}100%{opacity:0}}
+@keyframes glow{0%{transform:scale(.92);filter:drop-shadow(0 0 0 rgba(224,96,42,0))}60%{transform:scale(1);filter:drop-shadow(0 0 22px rgba(224,96,42,.55))}100%{transform:scale(1);filter:drop-shadow(0 0 10px rgba(224,96,42,.3))}}
+#home:not([hidden]),#play:not([hidden]),#hMain:not([hidden]),#hDet:not([hidden]){animation:fadeIn .25s ease-out}
+.sheet:not([hidden]){animation:fadeIn .2s ease-out}
+.sheet:not([hidden]) .card{animation:rise .24s ease-out}
+.fade-out{animation:fadeOut .17s ease-in forwards!important;pointer-events:none}
+.splash{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:14px;animation:splash 2.2s ease-in-out forwards;cursor:pointer}
+.splash svg{width:clamp(88px,18vw,140px);height:auto;animation:glow 1.6s ease-out forwards}
+.splash h1{font:700 clamp(44px,9vw,72px)/1 'Archivo Narrow',sans-serif;margin:0;letter-spacing:-.01em}
+.splash h1 span{color:var(--acc)}
+.splash .by{margin:-4px 0 0;font:500 clamp(15px,2.6vw,20px)/1 'Archivo Narrow',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);opacity:0;animation:fadeIn .6s ease-out .5s forwards}
+@media(prefers-reduced-motion:reduce){#home,#play,#hMain,#hDet,.sheet,.sheet .card,.splash svg{animation:none!important}.splash{animation:splash 1.2s linear forwards}}
+.rankbox{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;width:100%;padding:10px 16px;min-height:64px;border-radius:14px;border:1px solid var(--line);background:var(--panel);cursor:pointer;box-shadow:0 2px 0 var(--line)}
+.rankbox:hover{border-color:var(--acc)}
+.rankbox b{font:700 19px/1.1 'Archivo Narrow',sans-serif;display:block}
+.rankbox small{display:block;color:var(--mute);font-size:13px}
+.rankbox>i{font:700 26px/1 'Archivo Narrow',sans-serif;color:var(--acc);font-style:normal}
+.rkbar{display:block;height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.rkbar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.placed{grid-column:1/-1;display:flex;align-items:center;gap:16px;background:var(--bg);border-radius:12px;padding:12px 14px}
+.placed b{display:block;font:700 clamp(26px,5vw,34px)/1.05 'Archivo Narrow',sans-serif}
+.placed span{color:var(--mute);font-size:14px}
+.rankchg{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:12px;padding:10px 12px;margin:4px 0 6px}
+.rankchg b{display:block;font:700 18px/1.2 'Archivo Narrow',sans-serif}
+.rankchg span{color:var(--mute);font-size:14px}
+.rankchg.up{box-shadow:inset 0 0 0 2px var(--ok)}.rankchg.down{box-shadow:inset 0 0 0 2px var(--bad)}
+.ladder{display:grid;gap:2px;margin:12px 0}
+.lrow{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:8px;font-size:14px}
+.lrow.cur{background:var(--bg);font-weight:600}
+.lrow span:last-child{margin-inline-start:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.rkprog{margin:12px 0 4px}.rkprog .rkbar{height:8px}
+.rkprog small{color:var(--mute);font-size:13px}
+.play.testing .tabs,.play.testing #histBtn,.play.testing #setBtn{display:none}
+#brandT{font-size:16px;color:var(--acc);white-space:nowrap}
+.pri:disabled{opacity:.45;cursor:default}
+.steps{list-style:none;margin:14px 0 6px;padding:0;display:grid;gap:10px;counter-reset:st}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;counter-increment:st}
+.steps li::before{content:counter(st);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff;font:700 17px/1 'Archivo Narrow',sans-serif}
+.steps b{display:block;font:700 18px/1.25 'Archivo Narrow',sans-serif}
+.steps span{color:var(--mute);font-size:14px}
+.rules{margin:12px 0 0;padding:12px 14px;background:var(--bg);border-radius:12px;font-size:14px}
+.rules ul{margin:6px 0 0;padding-inline-start:18px}
+.rules li{margin:3px 0}
+/* Erster Start */
+.onb{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:920px;width:100%;margin:0 auto;padding-block:8px}
+.onb-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.onb-top .seg button{min-height:38px}
+.onb h1{font:700 clamp(32px,5.5vw,50px)/1.05 'Archivo Narrow',sans-serif;margin:0}
+.onb h1 span{color:var(--acc)}.onb h1 .wl{color:var(--ink)}
+.onb-q{margin:0;color:var(--mute);font-size:18px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.choices{grid-template-columns:minmax(0,1fr)}}
+.choice{display:grid;gap:6px;align-content:start;text-align:left;min-height:118px;padding:18px 20px;border-radius:16px;border:2px solid var(--line);background:var(--panel);cursor:pointer;box-shadow:0 3px 0 var(--line)}
+.choice:hover{border-color:var(--acc)}
+.choice b{font:700 clamp(22px,3.5vw,28px)/1.1 'Archivo Narrow',sans-serif}
+.choice span{color:var(--mute);font-size:15px}
+.choice em{font-style:normal;color:var(--acc);font-weight:600;font-size:14px;margin-top:4px}
+/* Grundlagen-Pfad */
+.pathv,.lesson{display:flex;flex-direction:column;gap:12px;flex:1}
+.vhead{display:flex;align-items:center;gap:12px}
+.vhead h2{font:700 clamp(22px,4vw,28px)/1.1 'Archivo Narrow',sans-serif;margin:0;flex:1}
+.lsp{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.plist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px}
+.pstep{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:62px;padding:10px 14px;text-align:left;border-radius:14px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.pstep em{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 17px/1 'Archivo Narrow',sans-serif;font-style:normal;background:var(--bg);border:2px solid var(--line)}
+.pstep.done em{background:var(--ok);border-color:var(--ok);color:#fff}
+.pstep.open em{background:var(--acc);border-color:var(--acc);color:#fff}
+.pstep.open{border-color:var(--acc)}
+.pstep.locked,.pstep.soon{opacity:.55;cursor:default}
+.pstep b{display:block;font:700 18px/1.2 'Archivo Narrow',sans-serif}
+.pstep small{color:var(--mute);font-size:13px}
+.pstep i{font-style:normal;color:var(--acc);font-weight:600;font-size:14px;white-space:nowrap}
+.pprog small{color:var(--mute);font-size:13px}
+.lsbody{width:100%;max-width:860px;margin:0 auto}
+.lsbody p{margin:0 0 10px;max-width:70ch}
+.sd{display:grid;gap:2px;padding:6px 0;margin:10px 0;border-radius:8px;background:linear-gradient(180deg,#4d2d1c,#36200f 50%,#4d2d1c)}
+.sdr{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;height:38px;padding:0 12px;border:0;background:none;color:#f3e9dc;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sdr:active{background:rgba(255,255,255,.07)}
+.sdr i{height:var(--t);border-radius:2px;background:linear-gradient(#f1ede6,#9d968b);box-shadow:0 1px 1px rgba(0,0,0,.5);transition:background .2s,box-shadow .2s}
+.sdl{font-size:14px;text-align:left;white-space:nowrap}
+.sdl b{color:#ffb38a;margin-inline-end:6px}
+.sdr.hl i,.sdr.ok i{background:linear-gradient(#c8f5d9,var(--ok));box-shadow:0 0 10px var(--ok)}
+.sdr.bad i{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.abc{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+.abt{width:48px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:700 22px/1 'Archivo Narrow',sans-serif;cursor:pointer}
+.abt.rep{opacity:.5}
+.abt.hl{background:var(--acc);border-color:var(--acc);color:#fff}
+.loop{color:var(--acc);font:700 15px/1 Inter,sans-serif;padding:0 4px}
+.frow{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;margin:10px 0}
+@media(max-width:600px){.frow{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.fc{display:grid;place-items:center;align-content:center;min-height:54px;padding:4px 0;border-radius:8px;border:1px solid var(--line);background:var(--panel);font:700 17px/1.1 'Archivo Narrow',sans-serif;cursor:pointer}
+.fc small{display:block;font:500 11px/1 Inter,sans-serif;color:var(--mute);margin-bottom:3px}
+.fc.acc{background:var(--bg);color:var(--mute);font-size:14px}
+.fc.pair{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.fc.hl{background:var(--acc);border-color:var(--acc);color:#fff}
+.qz .qp{font:700 clamp(22px,4vw,30px)/1.15 'Archivo Narrow',sans-serif;margin:4px 0 10px}
+.qo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.qo button{min-height:52px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font:700 19px/1.15 'Archivo Narrow',sans-serif;cursor:pointer}
+.qo button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.qo button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.qf{min-height:1.6em;margin:10px 0 0}
+.lres{text-align:center;padding:16px 0}
+.lres>b{display:block;font:700 64px/1 'Archivo Narrow',sans-serif}
+.lres.pass>b{color:var(--ok)}.lres.fail>b{color:var(--bad)}
+.lres h3{font:700 26px/1.1 'Archivo Narrow',sans-serif;margin:6px 0}
+.lres p{margin:0 auto 6px;max-width:52ch;color:var(--mute)}
+.lres .acts{justify-content:center}
+.lsgo{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.lsgo small{color:var(--mute)}
+/* Startseite: Grundlagen-Karte, Sperren */
+.mode.basics{border-color:var(--acc)}
+.mode .pbar{display:block;grid-column:1;height:5px;margin-top:5px;border-radius:3px;overflow:hidden;background:var(--line)}
+.mode .pbar i{display:block;height:100%;background:var(--acc)}
+.mode .lockt{display:none;grid-column:1;color:var(--mute);font-size:13px}
+.mode.locked{opacity:.6}
+.mode.locked>span{display:none}
+.mode.locked .lockt{display:block}
+.mode.locked>i{color:var(--mute);font-size:18px}
+.icon:disabled{opacity:.45;cursor:default}
+.skip{justify-self:start;align-self:flex-start;min-height:36px;padding:0 4px;border:0;background:none;color:var(--mute);font-size:13px;text-decoration:underline;cursor:pointer;border-radius:8px}
+@media(max-height:440px){.mode{min-height:50px;padding:7px 16px}.mode>span{display:none}.mode .pbar{margin-top:3px}.menu{gap:7px}.rankbox{min-height:52px;padding:6px 14px}.choice{min-height:92px;padding:12px 16px}.onb{gap:10px}}
+.fhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.fhead .qp{margin:0}
+.fstat{color:var(--mute);font-variant-numeric:tabular-nums;margin-inline-end:auto}
+.fstat b{color:var(--ink)}
+.olab{background:var(--bg);padding:1px 3px;border-radius:3px;position:absolute;inset-inline-start:5px;top:50%;transform:translateY(-50%);z-index:2;font:700 12px/1 'Archivo Narrow',sans-serif;color:var(--mute);pointer-events:none}
+.lboard{margin-bottom:4px}
+.keys.nat7{grid-template-columns:repeat(7,minmax(0,1fr))}
+.pgroup{cursor:default}
+.subs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.subl{color:var(--mute);font-size:12px;margin-inline-end:2px}
+.psub{min-width:40px;height:40px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:700 16px/1 'Archivo Narrow',sans-serif;cursor:pointer}
+.psub.done{background:var(--ok);border-color:var(--ok);color:#fff}
+.psub.open{background:var(--acc);border-color:var(--acc);color:#fff}
+.psub.locked{opacity:.45;cursor:default}
+.lkeys{margin-top:8px}
+.empty{background:var(--bg);border-radius:12px;padding:24px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="splash" id="splash" aria-hidden="true">
+  <svg viewBox="0 0 64 64">
+    <defs><radialGradient id="ember2" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#e0602a"/><stop offset="1" stop-color="#e0602a" stop-opacity="0"/></radialGradient></defs>
+    <rect x="4" y="10" width="56" height="44" rx="8" fill="#3d2417"/>
+    <rect x="4" y="10" width="7" height="44" rx="2" fill="#ece4d2"/>
+    <g stroke="#d3ccc1" stroke-width="2.5"><line x1="26" y1="10" x2="26" y2="54"/><line x1="40" y1="10" x2="40" y2="54"/><line x1="52" y1="10" x2="52" y2="54"/></g>
+    <g stroke="#b9b2a7" stroke-width="1.4"><line x1="4" y1="18" x2="60" y2="18"/><line x1="4" y1="27" x2="60" y2="27"/><line x1="4" y1="37" x2="60" y2="37"/><line x1="4" y1="46" x2="60" y2="46"/></g>
+    <circle cx="33" cy="32" r="16" fill="url(#ember2)"/><circle cx="33" cy="32" r="5" fill="#fff4dc"/>
+  </svg>
+  <h1>Fret<span>Forge</span></h1>
+  <p class="by">by Rohan</p>
+</div>
+<div id="app">
+  <section class="onb" id="onb" hidden>
+    <div class="onb-top">
+      <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="10" width="56" height="44" rx="8" fill="#3d2417"/><rect x="4" y="10" width="7" height="44" rx="2" fill="#ece4d2"/><g stroke="#d3ccc1" stroke-width="2.5"><line x1="26" y1="10" x2="26" y2="54"/><line x1="40" y1="10" x2="40" y2="54"/><line x1="52" y1="10" x2="52" y2="54"/></g><g stroke="#b9b2a7" stroke-width="1.4"><line x1="4" y1="18" x2="60" y2="18"/><line x1="4" y1="27" x2="60" y2="27"/><line x1="4" y1="37" x2="60" y2="37"/><line x1="4" y1="46" x2="60" y2="46"/></g><circle cx="33" cy="32" r="6" fill="#e0602a"/></svg>
+      <div class="seg" id="onbLang"><button data-lang="de">Deutsch</button><button data-lang="en">English</button></div>
+    </div>
+    <h1><span class="wl" data-en="Welcome to ">Willkommen bei </span>Fret<span>Forge</span></h1>
+    <p class="onb-q" data-en="How well do you know the fretboard?">Wie gut kennst du das Griffbrett?</p>
+    <div class="choices">
+      <button class="choice" data-choice="new"><b data-en="I'm new to the fretboard">Ich bin neu am Griffbrett</b><span data-en="Start from zero: strings, notes, first steps. The rest unlocks as you go.">Von null an: Saiten, Noten, erste Schritte. Der Rest wird nach und nach freigeschaltet.</span><em data-en="Start the basics →">Zu den Grundlagen →</em></button>
+      <button class="choice" data-choice="pro"><b data-en="I know my way around">Ich kenne mich aus</b><span data-en="Take the placement test and use the whole app right away.">Mach den Einstufungstest und nutze sofort die ganze App.</span><em data-en="To the placement test →">Zum Einstufungstest →</em></button>
+    </div>
+    <p class="note" data-en="You can change this later in the settings.">Das kannst du später in den Einstellungen ändern.</p>
+  </section>
+
+  <section class="pathv" id="path" hidden>
+    <header class="vhead">
+      <button class="icon" id="pathBack" aria-label="Menü"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span data-en="Menu">Menü</span></button>
+      <h2 data-en="Basics">Grundlagen</h2>
+    </header>
+    <div class="pprog"><em class="rkbar"><i id="pathBar"></i></em><small id="pathProg"></small></div>
+    <div class="plist" id="pathList"></div>
+  </section>
+
+  <section class="lesson" id="lesson" hidden>
+    <header class="vhead">
+      <button class="icon" id="lsBack" aria-label="Grundlagen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span data-en="Basics">Grundlagen</span></button>
+      <h2 id="lsT"></h2><span class="lsp" id="lsP"></span>
+    </header>
+    <div class="lsbody" id="lsBody"></div>
+  </section>
+
+  <section class="home" id="home">
+    <div class="hero">
+      <svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><radialGradient id="ember" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#e0602a"/><stop offset="1" stop-color="#e0602a" stop-opacity="0"/></radialGradient></defs>
+        <rect x="4" y="10" width="56" height="44" rx="8" fill="#3d2417"/>
+        <rect x="4" y="10" width="7" height="44" rx="2" fill="#ece4d2"/>
+        <g stroke="#d3ccc1" stroke-width="2.5"><line x1="26" y1="10" x2="26" y2="54"/><line x1="40" y1="10" x2="40" y2="54"/><line x1="52" y1="10" x2="52" y2="54"/></g>
+        <g stroke="#b9b2a7" stroke-width="1.4"><line x1="4" y1="18" x2="60" y2="18"/><line x1="4" y1="27" x2="60" y2="27"/><line x1="4" y1="37" x2="60" y2="37"/><line x1="4" y1="46" x2="60" y2="46"/></g>
+        <circle cx="33" cy="32" r="16" fill="url(#ember)"/><circle cx="33" cy="32" r="5" fill="#fff4dc"/>
+      </svg>
+      <h1>Fret<span>Forge</span></h1>
+      <p class="tag" data-en="Forge your fretboard knowledge. Note by note.">Schmiede dein Griffbrett-Wissen. Note für Note.</p>
+      <div class="today" id="today"></div>
+    </div>
+    <div class="menu">
+      <button class="mode basics" id="basicsCard"></button>
+      <button class="mode" data-start="find"><b data-en="Find">Finden</b><span data-en="A note is called out, you find it on the string.">Eine Note wird angesagt, du findest sie auf der Saite.</span><small class="lockt" data-en="Unlocks after the basics">Nach den Grundlagen freigeschaltet</small><i>›</i></button>
+      <button class="mode" data-start="name"><b data-en="Name">Benennen</b><span data-en="A position flashes, you say which note it is.">Eine Position blinkt, du sagst, welche Note es ist.</span><small class="lockt" data-en="Unlocks after the basics">Nach den Grundlagen freigeschaltet</small><i>›</i></button>
+      <div class="chrow">
+        <button class="icon toggle" id="hCh"><span>Challenge</span> <em id="hChV">aus</em></button>
+        <button class="icon" id="hHist"><span data-en="History">Verlauf</span></button>
+        <button class="icon" id="hSet"><span data-en="Settings">Einstellungen</span></button>
+      </div>
+      <button class="rankbox" id="rankBox"></button>
+      <button class="skip" id="skipPath" hidden></button>
+    </div>
+  </section>
+
+  <div class="play" id="play" hidden>
+  <header class="top">
+    <button class="icon" id="toHome" aria-label="Zurück zum Menü"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span data-en="Menu">Menü</span></button>
+    <div class="brand" id="brandT" style="margin-inline-end:auto"></div>
+    <div class="tabs" role="tablist">
+      <button data-mode="find" role="tab" data-en="Find">Finden</button>
+      <button data-mode="name" role="tab" data-en="Name">Benennen</button>
+    </div>
+    <div class="hud"><span><b id="sc">0/0</b><span class="lg" data-en=" correct"> richtig</span></span><span><span data-en="Streak">Serie</span> <b id="sk">0</b></span><span id="limW" hidden><b id="pts" class="hearts">0</b> <span id="ptsL">Pkt</span> <b id="mul" class="mul"></b></span></div>
+    <button class="icon" id="histBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg><span data-en="History">Verlauf</span>
+    </button>
+    <button class="icon" id="setBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-en="Settings">Einstellungen</span>
+    </button>
+  </header>
+
+  <div class="prompt">
+    <div class="q" id="q">–</div>
+    <div class="sub" id="sub"></div>
+    <button class="ghost" id="show" data-en="Show answer">Lösung zeigen</button>
+  </div>
+  <div class="prog"><i id="bar"></i></div>
+  <div class="timer" id="timer" hidden><i id="tbar"></i></div>
+
+  <div style="position:relative">
+    <div class="cd" id="cd" hidden><b id="cdN">3</b></div>
+    <div class="nums" id="nums"></div>
+    <div class="board" id="board"></div>
+  </div>
+  <div class="keys" id="keys" hidden></div>
+  <p class="hint-p" data-en="Tip: turn your phone sideways for a bigger fretboard.">Tipp: Handy quer halten, dann ist das Griffbrett größer.</p>
+  </div>
+
+  <div class="sheet" id="setSheet" hidden>
+    <div class="card" role="dialog" aria-label="Einstellungen">
+      <h2 data-en="Settings">Einstellungen</h2>
+      <div class="row"><span data-en="Language">Sprache</span><div class="seg" data-k="lang"><button data-v="de">Deutsch</button><button data-v="en">English</button></div></div>
+      <div class="row"><span data-en="Strings">Saiten</span><div class="chips" id="strs"></div></div>
+      <div class="row"><span data-en="Frets">Bünde</span><div class="seg"><select id="from" aria-label="Von Bund"></select><span style="align-self:center" data-en="to">bis</span><select id="to" aria-label="Bis Bund"></select></div></div>
+      <div class="row"><span data-en="Accidentals">Vorzeichen</span><div class="seg" data-k="acc"><button data-v="sharp">♯</button><button data-v="flat">♭</button><button data-v="both">♯ / ♭</button></div></div>
+      <div class="row"><span data-en="Notes">Noten</span><div class="seg" data-k="nat"><button data-v="0" data-en="All">Alle</button><button data-v="1" data-en="Natural notes only">Nur Stammtöne</button></div></div>
+      <div class="row"><span data-en="Hand">Hand</span><div class="seg" data-k="lefty"><button data-v="0" data-en="Right">Rechts</button><button data-v="1" data-en="Left">Links</button></div></div>
+      <div class="row"><span data-en="Sound">Ton</span><div class="seg" data-k="sound"><button data-v="1" data-en="On">An</button><button data-v="0" data-en="Off">Aus</button></div></div>
+      <div class="row"><span>Challenge</span><div class="seg" data-k="cm"><button data-v="off" data-en="Off">Aus</button><button data-v="points" data-en="Points">Punkte</button><button data-v="survival">Survival</button></div></div>
+      <div class="row"><span data-en="Start pace">Start-Tempo</span><div class="seg" data-k="start"><button data-v="3">3 s</button><button data-v="5">5 s</button><button data-v="8">8 s</button></div></div>
+      <div class="row"><span data-en="Round">Runde</span><div class="seg" data-k="len"><button data-v="20">20</button><button data-v="50">50</button><button data-v="100">100</button><button data-v="0" data-en="Endless">Endlos</button></div></div>
+      <p class="note" data-en="Points: the bar is your point value and shrinks but never runs out, so you can always answer. Fast answers score more, every 5-streak raises the multiplier, and the pace adapts to you. Survival: 3 lives, 6 s per note at the start, 10 % faster every 10 notes (down to 1 s). Wrong or too slow costs a life. Start pace and round length do not apply.">Punkte: Der Balken ist dein Punktewert und schrumpft, wird aber nie leer, du kannst also immer antworten. Schnell gibt viele Punkte, jede 5er-Serie erhöht den Multiplikator, das Tempo passt sich dir an. Survival: 3 Leben, am Anfang 6 s pro Note, alle 10 Noten 10 % schneller (bis 1 s). Falsch oder zu langsam kostet ein Leben. Start-Tempo und Rundenlänge gelten hier nicht.</p>
+      <p class="note" data-en="The app remembers which notes you often get wrong and asks them more often.">Die App merkt sich, welche Noten du oft falsch hast, und fragt die öfter ab.</p>
+      <div class="acts"><button class="ghost" id="pathReset" data-en="Restart basics path">Grundlagen neu starten</button><button class="ghost" id="reset" data-en="Delete all data">Alle Daten löschen</button><button class="pri" id="done" data-en="Done">Fertig</button></div>
+    </div>
+  </div>
+
+  <div class="sheet" id="rankSheet" hidden>
+    <div class="card" role="dialog" aria-label="Rang">
+      <div id="rkBody"></div>
+      <div class="acts"><button class="ghost" id="rkClose" data-en="Close">Schließen</button><button class="pri" id="rkTest"></button></div>
+    </div>
+  </div>
+
+  <div class="sheet" id="testSheet" hidden>
+    <div class="card" role="dialog" aria-label="Test">
+      <div id="tiBody"></div>
+      <div class="acts"><button class="ghost" id="tiLater" data-en="Later">Später</button><button class="pri" id="tiStart" data-en="Start test">Test starten</button></div>
+    </div>
+  </div>
+
+  <div class="sheet" id="histSheet" hidden>
+    <div class="card wide" role="dialog" aria-label="Verlauf">
+      <div class="hhead"><h2 id="hT">Verlauf</h2><button class="ghost" id="hBack" style="white-space:nowrap;flex:none" hidden data-en="← All days">← Alle Tage</button></div>
+      <div id="hMain">
+        <div class="seg" id="hF" style="margin-bottom:12px"><button data-v="all" data-en="All">Alle</button><button data-v="find" data-en="Find">Finden</button><button data-v="name" data-en="Name">Benennen</button></div>
+        <div id="hBody"></div>
+      </div>
+      <div id="hDet" hidden></div>
+      <p class="note" data-en="History is only stored in this browser on this device.">Der Verlauf wird nur in diesem Browser auf diesem Gerät gespeichert.</p>
+      <div class="acts"><button class="pri" id="hClose" data-en="Close">Schließen</button></div>
+    </div>
+  </div>
+
+  <div class="sheet" id="endSheet" hidden>
+    <div class="card" role="dialog" aria-label="Ergebnis">
+      <h2 id="endT">Runde fertig</h2>
+      <div class="big" id="eBig"></div>
+      <div id="eRep"></div>
+      <div class="acts"><button class="ghost" id="eSet" data-en="Settings">Einstellungen</button><button class="ghost" id="eHome" data-en="Menu">Menü</button><button class="ghost" id="eHist" data-en="History">Verlauf</button><button class="pri" id="again" data-en="Play again">Nochmal</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const OPEN=[64,59,55,50,45,40];              // MIDI, Saite 1 (hohes e) bis 6 (tiefes E)
+const SN=['e','B','G','D','A','E'];
+const SH=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const FL=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const THICK=[1,1.4,1.9,2.4,3,3.6];
+const MAXF=12;
+const $=id=>document.getElementById(id);
+
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(d,v):d}catch(e){return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const S=load('gbt-set',{mode:'find',str:[true,true,true,true,true,true],from:0,to:12,acc:'sharp',h:false,lefty:false,sound:true,len:50,ch:false,start:5,nat:false});
+if(!S.cm)S.cm=S.ch?'points':'off';
+if(S.cm==='hard')S.cm='survival';
+const SURV_START=6,SURV_STEP=10,SURV_FACTOR=.9,SURV_MIN=1;
+const survLim=lv=>Math.max(SURV_MIN,SURV_START*Math.pow(SURV_FACTOR,lv-1));
+const ROUNDLEN=()=>S.cm==='survival'?0:S.len;
+S.h=false; // Notennamen immer englisch (B, nicht H)
+if(!S.lang)S.lang=/^de/i.test(navigator.language||'')?'de':'en';
+function hideEl(el){if(el.hidden||el.classList.contains('fade-out'))return;el.classList.add('fade-out');setTimeout(()=>{el.hidden=true;el.classList.remove('fade-out')},170)}
+function swapView(a,b){if(a.hidden){b.hidden=false;return}a.classList.add('fade-out');setTimeout(()=>{a.hidden=true;a.classList.remove('fade-out');b.hidden=false},170)}
+const L=(de,en)=>S.lang==='en'?en:de;
+const LOC=()=>S.lang==='en'?'en-GB':'de-AT';
+function applyLang(){
+  document.documentElement.lang=S.lang;
+  document.querySelectorAll('[data-en]').forEach(el=>{if(el.dataset.de==null)el.dataset.de=el.textContent;el.textContent=S.lang==='en'?el.dataset.en:el.dataset.de});
+}
+const CH=()=>S.cm!=='off';
+const MINLIM=1.2;
+let LIM=S.start,raf=0;
+let ST=load('gbt-stats',{});
+
+function nm(pc,both){
+  const nat=SH[pc].length===1;
+  const fix=x=>S.h?(x==='B'?'H':x==='B♭'?'B':x):x;
+  if(nat)return fix(SH[pc]);
+  if(S.acc==='flat')return fix(FL[pc]);
+  if(S.acc==='both'||both)return SH[pc]+'/'+fix(FL[pc]);
+  return SH[pc];
+}
+const strShort=s=>`${s+1} (${S.h&&s===1?'H':SN[s]})`;
+const strName=s=>L('Saite ','String ')+strShort(s);
+
+/* ---------- Ton: gezupfte Saite (Karplus-Strong) ---------- */
+let ac;
+function pluck(m){
+  if(!S.sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume();
+    const f=440*2**((m-69)/12),sr=ac.sampleRate,N=Math.max(2,Math.round(sr/f)),len=sr*1.5|0;
+    const b=ac.createBuffer(1,len,sr),d=b.getChannelData(0),w=new Float32Array(N);
+    for(let i=0;i<N;i++)w[i]=Math.random()*2-1;
+    let p=0;
+    for(let i=0;i<len;i++){const n=(p+1)%N,v=w[p];d[i]=v*.45;w[p]=(v+w[n])*.4986;p=n}
+    const src=ac.createBufferSource(),g=ac.createGain();
+    src.buffer=b;g.gain.value=.7;src.connect(g).connect(ac.destination);src.start();
+  }catch(e){}
+}
+
+/* ---------- Griffbrett zeichnen ---------- */
+const board=$('board'),nums=$('nums'),keys=$('keys');
+function cols(){
+  const w=[];for(let f=0;f<=MAXF;f++)w.push(f===0?'0.8fr':(1.35*Math.pow(.9439,f-1)).toFixed(3)+'fr');
+  return w.join(' ');
+}
+function drawBoard(){
+  const gc=cols();
+  board.style.gridTemplateColumns=gc;nums.style.gridTemplateColumns=gc;
+  board.style.direction=nums.style.direction=S.lefty?'rtl':'ltr';
+  nums.innerHTML=Array.from({length:MAXF+1},(_,f)=>`<span>${f}</span>`).join('');
+  let h='';
+  [3,5,7,9].forEach(f=>h+=`<div class="inl" style="grid-column:${f+1}"><i></i></div>`);
+  h+=`<div class="inl d1" style="grid-column:${MAXF+1}"><i></i></div><div class="inl d2" style="grid-column:${MAXF+1}"><i></i></div>`;
+  for(let s=0;s<6;s++)for(let f=0;f<=MAXF;f++){
+    h+=`<button class="c${f===0?' open':''}" style="grid-row:${s+1};grid-column:${f+1};--t:${THICK[s]}px" data-s="${s}" data-f="${f}" aria-label="${L('Saite','String')} ${s+1}, ${L('Bund','fret')} ${f}"></button>`;
+  }
+  board.innerHTML=h;
+  shade();
+}
+function shade(tgt){
+  board.querySelectorAll('.c').forEach(c=>{
+    const s=+c.dataset.s,f=+c.dataset.f,on=S.str[s];
+    c.classList.toggle('off',!on||f<S.from||f>S.to);
+    c.classList.toggle('dim',!on||(tgt!=null&&s!==tgt));
+    c.classList.toggle('tgt',tgt===s);
+  });
+}
+function cell(s,f){return board.querySelector(`.c[data-s="${s}"][data-f="${f}"]`)}
+function dot(s,f,cls,txt){const c=cell(s,f);if(!c)return;const d=document.createElement('span');d.className='dot '+cls;d.textContent=txt||'';c.appendChild(d)}
+function clearMarks(){board.querySelectorAll('.dot').forEach(d=>d.remove());keys.querySelectorAll('button').forEach(b=>b.classList.remove('ok','bad'))}
+function drawKeys(){
+  keys.classList.toggle('nat7',!!S.nat);
+  keys.innerHTML=SH.map((_,pc)=>S.nat&&SH[pc].length>1?'':`<button data-pc="${pc}" class="${SH[pc].length===1?'nat':''}">${nm(pc)}</button>`).join('');
+}
+
+/* ---------- Runde & Fragen ---------- */
+let R,Q,lastKey='',t0=0,busy=false;
+function newRound(){
+  R={total:0,right:0,streak:0,best:0,times:[],wrong:{},minLim:S.start,log:[],pts:0,lives:3,level:1};
+  LIM=S.cm==='survival'?survLim(1):S.start;R.minLim=LIM;cancelAnimationFrame(raf);
+  $('timer').hidden=$('limW').hidden=!CH();
+  hideEl($('endSheet'));
+  hud();begin();
+}
+/* 3-2-1 vor der Challenge */
+let cdTok=0;
+function beep(hi){
+  if(!S.sound)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.frequency.value=hi?1320:880;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+(hi?.35:.15));
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.4)}catch(e){}
+}
+function begin(){
+  if(!CH()&&!TEST){next();return}
+  const tok=++cdTok;busy=true;cancelAnimationFrame(raf);clearMarks();shade();
+  $('q').textContent='';$('sub').classList.remove('warn');$('sub').innerHTML=L('<b>Bereit machen …</b>','<b>Get ready …</b>');
+  $('tbar').style.width='100%';$('tbar').style.background='var(--ok)';
+  const cd=$('cd'),n=$('cdN');n.classList.remove('stage');cd.hidden=false;
+  const steps=['3','2','1',L('Los!','Go!')];
+  steps.forEach((t,i)=>setTimeout(()=>{
+    if(tok!==cdTok)return;
+    n.textContent=t;n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');beep(i===3);
+  },i*800));
+  setTimeout(()=>{if(tok!==cdTok)return;cd.hidden=true;next()},steps.length*800-250);
+}
+function stopCountdown(){cdTok++;$('cd').hidden=true}
+function candidates(){
+  const list=[];
+  S.str.forEach((on,s)=>{
+    if(!on)return;const seen=new Set();
+    for(let f=S.from;f<=S.to;f++){
+      const pc=(OPEN[s]+f)%12;
+      if(S.nat&&SH[pc].length>1)continue;
+      if(S.mode==='find'){if(seen.has(pc))continue;seen.add(pc)}
+      list.push({s,f,pc,m:OPEN[s]+f,key:S.mode==='find'?s+':'+pc:s+'@'+f});
+    }
+  });
+  return list;
+}
+function pick(){
+  if(TEST)return TEST.plan[R.total];
+  let list=candidates();
+  if(list.length>1)list=list.filter(q=>q.key!==lastKey);
+  const ws=list.map(q=>{const st=ST[q.s+':'+q.pc]||[0,0];return 1+4*(st[1]+.5)/(st[0]+st[1]+1)});
+  let r=Math.random()*ws.reduce((a,b)=>a+b,0);
+  for(let i=0;i<list.length;i++){r-=ws[i];if(r<=0)return list[i]}
+  return list[list.length-1];
+}
+function next(){
+  if(TEST&&!TEST.s2&&R.total===TEST.n1){TEST.s2=true;stageIntro();return}
+  clearMarks();busy=false;
+  Q=pick();lastKey=Q.key;
+  if(TEST&&S.mode!==Q.mode){S.mode=Q.mode;applyMode()}
+  $('brandT').textContent=TEST?(R.total<TEST.n1?`${L('Teil 1 · Finden','Part 1 · Find')} ${R.total+1}/${TEST.n1}`:`${L('Teil 2 · Benennen','Part 2 · Name')} ${R.total-TEST.n1+1}/${TEST.plan.length-TEST.n1}`):'';
+  const sub=$('sub');sub.classList.remove('warn');
+  if(S.mode==='find'){
+    $('q').textContent=nm(Q.pc,true);
+    sub.innerHTML=L(`Finde die Note auf <b>${strName(Q.s)}</b>`,`Find the note on <b>${strName(Q.s)}</b>`);
+    shade(Q.s);
+  }else{
+    $('q').textContent='?';
+    sub.innerHTML=L(`Welche Note ist markiert? <b>${strName(Q.s)}, Bund ${Q.f}</b>`,`Which note is marked? <b>${strName(Q.s)}, fret ${Q.f}</b>`);
+    shade();dot(Q.s,Q.f,'q');
+  }
+  t0=performance.now();
+  if(CH()){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+}
+const mulNow=()=>Math.min(5,1+Math.floor(R.streak/5));
+function ptsFor(t){return S.cm==='survival'?1:Math.max(5,Math.round(100*Math.pow(.5,t/LIM)))}
+function tick(){
+  if(busy||!CH())return;
+  const t=(performance.now()-t0)/1000;
+  const left=S.cm==='survival'?Math.max(0,1-t/LIM):Math.pow(.5,t/LIM); // Punkte: halbiert sich alle LIM Sekunden, wird nie 0
+  const tb=$('tbar');tb.style.width=(left*100)+'%';
+  tb.style.background=left>.5?'var(--ok)':left>.25?'var(--acc)':'var(--bad)';
+  if(S.cm==='survival'&&left<=0){
+    const sub=$('sub');sub.classList.add('warn');sub.innerHTML=L('<b>Zeit abgelaufen</b>','<b>Time\'s up</b>');
+    grade(false,null,true);return;
+  }
+  raf=requestAnimationFrame(tick);
+}
+function adapt(ok){
+  const t=(performance.now()-t0)/1000;
+  if(ok)LIM=Math.max(MINLIM,Math.min(LIM*.95,LIM*.6+t*1.5*.4)); // schneller -> knapper
+  else LIM=Math.min(S.start,LIM*1.2);                           // Fehler -> mehr Luft
+  R.minLim=Math.min(R.minLim,LIM);
+}
+function grade(ok,tap,timeout){
+  busy=true;cancelAnimationFrame(raf);
+  const tAns=(performance.now()-t0)/1000;
+  R.log.push({s:Q.s,pc:Q.pc,ok,t:tAns,to:!!timeout});
+  let gain=0,mul=1;
+  if(S.cm==='survival'){
+    if(!ok)R.lives--;else R.pts++;
+    const sub=$('sub');sub.classList.toggle('warn',!ok);
+    sub.innerHTML=ok?L('<b>Richtig</b>','<b>Correct</b>'):`${timeout?L('<b>Zeit abgelaufen</b>','<b>Time\'s up</b>'):L('<b>Falsch</b>','<b>Wrong</b>')} · −1 ♥`;
+    if((R.total+1)%SURV_STEP===0&&R.lives>0){
+      R.level++;LIM=survLim(R.level);R.minLim=LIM;
+      sub.innerHTML+=` · <b class="lvl">Level ${R.level}!</b> ${sec(LIM)}`;beep(true);
+    }
+  }else if(CH()){
+    if(ok){mul=mulNow();gain=ptsFor(tAns)*mul;R.pts+=gain}
+    const sub=$('sub');
+    sub.classList.toggle('warn',!ok);
+    sub.innerHTML=ok?`<b>+${gain}</b> ${L('Punkte','points')}${mul>1?` <b>(×${mul})</b>`:''}`:(timeout?L('<b>Zeit abgelaufen</b> · 0 Punkte','<b>Time\'s up</b> · 0 points'):L('<b>0 Punkte</b> · Serie weg','<b>0 points</b> · streak lost'));
+    adapt(ok);
+  }
+  R.total++;
+  const k=Q.s+':'+Q.pc,st=ST[k]||(ST[k]=[0,0]);
+  if(ok){R.right++;R.streak++;R.best=Math.max(R.best,R.streak);st[0]++;R.times.push(performance.now()-t0)}
+  else{R.streak=0;st[1]++;R.wrong[k]=(R.wrong[k]||0)+1}
+  store('gbt-stats',ST);
+  if(S.mode==='find'){
+    if(tap)dot(tap.s,tap.f,ok?'ok':'bad',nm(tap.pc));
+    if(!ok)for(let f=0;f<=MAXF;f++)if((OPEN[Q.s]+f)%12===Q.pc)dot(Q.s,f,'hint',nm(Q.pc));
+  }else{
+    board.querySelector('.dot.q')?.remove();
+    dot(Q.s,Q.f,ok?'ok':'bad',nm(Q.pc));
+    keys.querySelector(`[data-pc="${Q.pc}"]`).classList.add('ok');
+    if(tap&&!ok)keys.querySelector(`[data-pc="${tap.pc}"]`).classList.add('bad');
+    $('q').textContent=nm(Q.pc);
+    pluck(Q.m);
+  }
+  hud();
+  const my=R;
+  setTimeout(()=>{if(my!==R||!$('setSheet').hidden||!$('histSheet').hidden)return;if((S.cm==='survival'&&R.lives<=0)||(ROUNDLEN()&&R.total>=ROUNDLEN()))finish();else next()},ok?550:1500);
+}
+function hud(){
+  $('sc').textContent=`${R.right}/${R.total}`;$('sk').textContent=R.streak;
+  $('bar').style.width=S.cm==='survival'?(R.total%SURV_STEP)/SURV_STEP*100+'%':S.len?Math.min(100,R.total/S.len*100)+'%':'0';
+  if(S.cm==='survival'){$('pts').textContent='♥'.repeat(Math.max(0,R.lives))+'♡'.repeat(3-Math.max(0,R.lives));$('ptsL').textContent='';$('mul').textContent='Lv '+R.level}
+  else{$('pts').textContent=R.pts;$('ptsL').textContent=L('Pkt','pts');const m=mulNow();$('mul').textContent=m>1?'×'+m:''}
+}
+const dec=x=>S.lang==='en'?x:x.replace('.',',');
+const sec=x=>dec(x.toFixed(1))+' s';
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const pctOf=a=>a.length?Math.round(a.filter(e=>e.ok).length/a.length*100):0;
+function delta(now,prev,unit,lowerBetter){
+  if(prev==null)return '';
+  const d=now-prev;if(Math.abs(d)<(unit==='%'?1:.05))return L('<em>wie letzte Runde</em>','<em>same as last round</em>');
+  const good=lowerBetter?d<0:d>0;
+  const txt=unit==='%'?(d>0?'+':'−')+Math.abs(Math.round(d))+' %':(d>0?'+':'−')+Math.abs(d).toFixed(1).replace('.',S.lang==='en'?'.':',')+' s';
+  return `<em class="${good?'up':'down'}">${txt} ${L('zur letzten','vs. last')}</em>`;
+}
+function finish(){
+  if(TEST)return finishTest();
+  const LG=R.log,pct=pctOf(LG);
+  const okT=LG.filter(e=>e.ok).map(e=>e.t);
+  const avg=mean(okT),fast=okT.length?Math.min(...okT):0;
+  let last=null;try{last=JSON.parse(localStorage.getItem('gbt-last-'+S.mode))}catch(e){}
+  store('gbt-last-'+S.mode,{pct,avg});
+  saveRound(LG);
+  const rkRes=rankFromRound(LG);
+
+  $('endT').textContent=pct>=90?L('Stark gespielt','Great playing'):pct>=70?L('Gute Runde','Good round'):L('Runde fertig','Round complete');
+  let big=`<div><b>${pct} %</b><span>${L('Genauigkeit','Accuracy')}</span>${delta(pct,last&&last.pct,'%')}</div>
+    <div><b>${okT.length?sec(avg):'–'}</b><span>${L('Ø pro richtige Note','Ø per correct note')}</span>${okT.length&&last&&last.avg?delta(avg,last.avg,'s',true):''}</div>
+    <div><b>${okT.length?sec(fast):'–'}</b><span>${L('schnellste Note','fastest note')}</span></div>
+    <div><b>${R.best}</b><span>${L('beste Serie','best streak')}</span></div>`;
+  if(S.cm==='survival'){
+    const hk='gbt-hs-'+S.mode+'-survival';let hs=0;try{hs=+localStorage.getItem(hk)||0}catch(e){}
+    const rec=R.pts>hs;if(rec)try{localStorage.setItem(hk,R.pts)}catch(e){}
+    $('endT').textContent=rec&&R.pts>0?L('Neuer Highscore!','New high score!'):'Game over';
+    big=`<div><b>${R.pts}</b><span>${L('Noten überlebt','notes survived')}</span>${rec&&hs?`<em class="up">+${R.pts-hs} ${L('über altem Rekord','over old record')}</em>`:hs?`<em>${L('Highscore','High score')} ${hs}</em>`:''}</div>
+      <div><b>Level ${R.level}</b><span>${sec(survLim(R.level))} ${L('pro Note','per note')}</span></div>`+big;
+  }else if(CH()){
+    const hk='gbt-hs-'+S.mode+'-'+S.cm+'-'+S.len;let hs=0;try{hs=+localStorage.getItem(hk)||0}catch(e){}
+    const rec=R.pts>hs;if(rec)try{localStorage.setItem(hk,R.pts)}catch(e){}
+    if(rec&&R.pts>0)$('endT').textContent=L('Neuer Highscore!','New high score!');
+    big=`<div><b>${R.pts}</b><span>${L('Punkte','Points')}</span>${rec&&hs?`<em class="up">+${R.pts-hs} ${L('über altem Rekord','over old record')}</em>`:hs?`<em>${L('Highscore','High score')} ${hs}</em>`:''}</div>`+big
+      +`<div><b>${sec(R.minLim)}</b><span>${L('bestes Tempo','best pace')}</span></div>`;
+  }
+  $('eBig').innerHTML=big;
+
+  /* Tempo-Verlauf */
+  const maxT=Math.max(...LG.map(e=>e.t),CH()?S.start:1);
+  let h=`<h3>${L('Tempo-Verlauf','Pace over the round')}</h3><div class="trend" aria-label="${L('Antwortzeit pro Note','Answer time per note')}">${
+    LG.map(e=>`<i class="${e.ok?'':'x'}" style="height:${Math.max(3,e.t/maxT*100)}%" title="${sec(e.t)}"></i>`).join('')
+  }</div><div class="legend"><span>Start</span><span>${L('grün richtig · rot falsch · Höhe = Zeit','green correct · red wrong · height = time')}</span><span>${L('Ende','End')}</span></div>`;
+
+  /* Pro Saite */
+  const per=[0,1,2,3,4,5].map(s=>LG.filter(e=>e.s===s)).map((a,s)=>({s,a})).filter(x=>x.a.length);
+  h+=`<h3>${L('Pro Saite','Per string')}</h3>`+per.map(({s,a})=>{
+    const p=pctOf(a),t=mean(a.filter(e=>e.ok).map(e=>e.t));
+    const col=p>=85?'var(--ok)':p>=60?'var(--acc)':'var(--bad)';
+    return `<div class="srow"><span>${strShort(s)}</span><div class="tr"><i style="width:${p}%;background:${col}"></i></div><span>${p} % · ${t?sec(t):'–'}</span></div>`;
+  }).join('');
+
+  /* Problemnoten */
+  const w=Object.entries(R.wrong).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  h+=`<h3>${L('Daran arbeiten','Work on these')}</h3>`;
+  h+=w.length?'<ul class="weak">'+w.map(([k,n])=>{const [s,pc]=k.split(':').map(Number);
+    return `<li><span>${nm(pc,true)} ${L('auf','on')} ${strName(s)}</span><b>${n}× ${L('falsch','wrong')}</b></li>`}).join('')+'</ul>'
+    :L('<p class="note">Keine Fehler in dieser Runde.</p>','<p class="note">No mistakes this round.</p>');
+
+  /* Fazit */
+  const tips=[];
+  if(per.length>1){
+    const sorted=[...per].sort((a,b)=>pctOf(a.a)-pctOf(b.a));
+    const lo=sorted[0],hi=sorted[sorted.length-1];
+    if(pctOf(hi.a)-pctOf(lo.a)>=15)tips.push(L(`Am sichersten auf ${strName(hi.s)}, am schwächsten auf ${strName(lo.s)}. Üb die mal gezielt allein.`,`Strongest on ${strName(hi.s)}, weakest on ${strName(lo.s)}. Try practicing that one on its own.`));
+  }
+  const nat=LG.filter(e=>SH[e.pc].length===1),acc=LG.filter(e=>SH[e.pc].length>1);
+  if(nat.length>=3&&acc.length>=3&&pctOf(nat)-pctOf(acc)>=15)tips.push(L(`♯/♭-Noten sind deine Baustelle: ${pctOf(acc)} % gegenüber ${pctOf(nat)} % bei den Stammtönen.`,`Sharps and flats are your weak spot: ${pctOf(acc)} % vs. ${pctOf(nat)} % on natural notes.`));
+  const half=Math.floor(LG.length/2),t1=mean(LG.slice(0,half).filter(e=>e.ok).map(e=>e.t)),t2=mean(LG.slice(half).filter(e=>e.ok).map(e=>e.t));
+  if(t1&&t2&&t1-t2>=.3)tips.push(L(`In der zweiten Hälfte warst du ${sec(t1-t2)} schneller pro Note. Du wirst warm.`,`You were ${sec(t1-t2)} faster per note in the second half. You're warming up.`));
+  else if(t1&&t2&&t2-t1>=.3)tips.push(L(`Zum Ende hin ${sec(t2-t1)} langsamer pro Note. Kürzere Runden könnten besser passen.`,`${sec(t2-t1)} slower per note towards the end. Shorter rounds might suit you better.`));
+  if(LG.filter(e=>e.to).length)tips.push(L(`${LG.filter(e=>e.to).length}× ist die Zeit abgelaufen.`,`Time ran out ${LG.filter(e=>e.to).length}×.`));
+  if(!tips.length)tips.push(pct>=90?L('Sitzt gut. Zeit für mehr Saiten oder einen größeren Bundbereich.','Solid. Time for more strings or a wider fret range.'):L('Bleib dran, die App fragt deine schwachen Noten jetzt öfter ab.','Keep going, the app will now ask your weak notes more often.'));
+  h+=`<div class="verdict">${tips.join(' ')}</div>`;
+
+  $('eRep').innerHTML=rankBlock(rkRes)+h;
+  $('endSheet').hidden=false;
+  $('endSheet').querySelector('.card').scrollTop=0;
+}
+
+/* ---------- Eingaben ---------- */
+board.addEventListener('click',e=>{
+  const c=e.target.closest('.c');if(!c)return;
+  const s=+c.dataset.s,f=+c.dataset.f,m=OPEN[s]+f;
+  if(S.mode==='name'||busy){pluck(m);return}
+  pluck(m);
+  if(s!==Q.s){const sub=$('sub');sub.classList.add('warn');sub.innerHTML=L(`Andere Saite. Gesucht ist <b>${strName(Q.s)}</b>`,`Wrong string. Looking for <b>${strName(Q.s)}</b>`);return}
+  grade(m%12===Q.pc,{s,f,pc:m%12});
+});
+keys.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||busy||S.mode!=='name')return;
+  const pc=+b.dataset.pc;grade(pc===Q.pc,{pc});
+});
+$('show').addEventListener('click',()=>{if(!busy&&Q)grade(false,null)});
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;store('gbt-set',S);applyMode();newRound()}));
+function applyMode(){
+  document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.mode===S.mode);b.setAttribute('aria-selected',b.dataset.mode===S.mode)});
+  keys.hidden=S.mode!=='name';
+  $('play').classList.toggle('name',S.mode==='name');
+}
+
+/* ---------- Einstellungen ---------- */
+const fromSel=$('from'),toSel=$('to');
+fromSel.innerHTML=toSel.innerHTML=Array.from({length:MAXF+1},(_,f)=>`<option value="${f}">${f}</option>`).join('');
+function syncSet(){
+  document.querySelectorAll('.seg[data-k]').forEach(g=>{const k=g.dataset.k;
+    const cur=typeof S[k]==='boolean'?(S[k]?'1':'0'):String(S[k]);
+    g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===cur))});
+  $('strs').innerHTML=SN.map((n,s)=>`<button data-s="${s}" class="${S.str[s]?'on':''}" aria-pressed="${S.str[s]}">${s+1} · ${S.h&&s===1?'H':n}</button>`).join('');
+  fromSel.value=S.from;toSel.value=S.to;
+}
+document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const k=g.dataset.k,v=b.dataset.v;
+  S[k]=typeof S[k]==='boolean'?v==='1':typeof S[k]==='number'?+v:v;if(k==='lang'){applyLang();store('gbt-set',S)}syncSet();
+}));
+$('strs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=+b.dataset.s;S.str[s]=!S.str[s];syncSet()});
+fromSel.addEventListener('change',()=>S.from=+fromSel.value);
+toSel.addEventListener('change',()=>S.to=+toSel.value);
+function openSet(){stopCountdown();busy=true;const rb=$('reset');rb.classList.remove('danger');rb.textContent=L('Alle Daten löschen','Delete all data');cancelAnimationFrame(raf);syncSet();hideEl($('endSheet'));$('setSheet').hidden=false}
+$('setBtn').addEventListener('click',openSet);
+$('eSet').addEventListener('click',openSet);
+$('done').addEventListener('click',()=>{
+  if(!S.str.some(Boolean))S.str=[true,true,true,true,true,true];
+  if(S.from>S.to)[S.from,S.to]=[S.to,S.from];
+  store('gbt-set',S);hideEl($('setSheet'));
+  drawBoard();drawKeys();applyMode();if(!$('play').hidden)newRound();else renderToday();
+});
+$('reset').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!b.classList.contains('danger')){b.classList.add('danger');b.textContent=L('Wirklich alles löschen?','Really delete everything?');return}
+  ST={};HIST=[];PATH={choice:null,done:[],unlocked:false};RK={rating:null,div:null,lastRanked:0,lastTest:'',hist:[]};
+  try{['gbt-stats','gbt-hist','gbt-last-find','gbt-last-name','gbt-path','gbt-rank','gbt-hs-find-survival','gbt-hs-name-survival'].forEach(k=>localStorage.removeItem(k))}catch(err){}
+  b.classList.remove('danger');b.textContent=L('Alles gelöscht','All deleted');
+});
+
+/* ---------- Verlauf ---------- */
+let HIST=[];try{HIST=JSON.parse(localStorage.getItem('gbt-hist'))||[]}catch(e){}
+let hFilter='all';
+const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayLbl=(k,long)=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(LOC(),long?{weekday:'long',day:'numeric',month:'long',year:'numeric'}:{weekday:'short',day:'2-digit',month:'2-digit'})};
+function saveRound(L){
+  const ps=[0,1,2,3,4,5].map(s=>{const a=L.filter(e=>e.s===s);return [a.filter(e=>e.ok).length,a.length]});
+  HIST.push({ts:Date.now(),m:S.mode,n:L.length,r:L.filter(e=>e.ok).length,st:L.filter(e=>e.ok).reduce((a,e)=>a+e.t,0),
+    best:R.best,ch:CH(),cm:S.cm,pts:CH()?R.pts:null,lim:R.minLim,w:R.wrong,ps});
+  if(HIST.length>3000)HIST=HIST.slice(-3000);
+  store('gbt-hist',HIST);
+}
+function agg(rs){
+  const n=rs.reduce((a,x)=>a+x.n,0),r=rs.reduce((a,x)=>a+x.r,0),st=rs.reduce((a,x)=>a+x.st,0);
+  return {rounds:rs.length,n,r,pct:n?r/n*100:0,avg:r?st/r:0};
+}
+function days(){
+  const map={};
+  HIST.filter(x=>hFilter==='all'||x.m===hFilter).forEach(x=>{(map[dayKey(x.ts)]=map[dayKey(x.ts)]||[]).push(x)});
+  return Object.keys(map).sort().map(k=>({k,rs:map[k],...agg(map[k])}));
+}
+function lineChart(fig,pts,o){
+  const svg=fig.querySelector('svg');
+  const draw=()=>{
+    const W=fig.clientWidth,H=fig.clientHeight;if(!W||!pts.length)return;
+    const pl=42,pr=16,pt=14,pb=26,n=pts.length,narrow=W<520;
+    const lo=o.min,hi=o.max(pts),span=hi-lo||1;
+    const X=i=>n===1?pl+(W-pl-pr)/2:pl+i*(W-pl-pr)/(n-1),Y=v=>pt+(1-(v-lo)/span)*(H-pt-pb);
+    let s='';
+    [lo,(lo+hi)/2,hi].forEach(v=>{s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" style="fill:var(--mute);font-size:11px">${o.fmt(v)}</text>`});
+    if(n>1)s+=`<polyline fill="none" style="stroke:${o.col};stroke-width:2.5;stroke-linejoin:round" points="${pts.map((p,i)=>X(i)+','+Y(p.y)).join(' ')}"/>`;
+    pts.forEach((p,i)=>s+=`<circle cx="${X(i)}" cy="${Y(p.y)}" r="${n>20?3:4.5}" style="fill:${o.col};stroke:var(--bg);stroke-width:2"><title>${p.l}: ${o.fmt(p.y)}</title></circle>`);
+    const lab=n===1?[0]:narrow?[0,n-1]:[0,Math.floor((n-1)/2),n-1];
+    [...new Set(lab)].forEach(i=>s+=`<text x="${X(i)}" y="${H-8}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" style="fill:var(--mute);font-size:11px">${pts[i].l}</text>`);
+    svg.innerHTML=s;
+  };
+  draw();if(fig._ro)fig._ro.disconnect();fig._ro=new ResizeObserver(draw);fig._ro.observe(fig);
+}
+function renderHist(){
+  $('hT').textContent=L('Verlauf','History');$('hBack').hidden=true;$('hDet').hidden=true;$('hMain').hidden=false;
+  $('hF').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===hFilter));
+  const D=days(),body=$('hBody');
+  if(!D.length){body.innerHTML=L('<div class="empty">Noch keine Runden gespeichert. Spiel eine Runde mit 20, 50 oder 100 Noten fertig, dann taucht sie hier auf.</div>','<div class="empty">No rounds saved yet. Finish a round of 20, 50 or 100 notes and it will show up here.</div>');return}
+  const all=agg(D.flatMap(d=>d.rs));
+  let h=`<div class="big"><div><b>${D.length}</b><span>${L('Tage gespielt','days played')}</span></div><div><b>${all.rounds}</b><span>${L('Runden','rounds')}</span></div>
+    <div><b>${all.n}</b><span>${L('Noten','notes')}</span></div><div><b>${Math.round(all.pct)} %</b><span>${L('Ø Genauigkeit','Ø accuracy')}</span></div>
+    <div><b>${all.r?sec(all.avg):'–'}</b><span>${L('Ø Zeit','Ø time')}</span></div>${(()=>{const p=D.flatMap(d=>d.rs).filter(x=>x.pts!=null);return p.length?`<div><b>${Math.max(...p.map(x=>x.pts))}</b><span>${L('bester Score','best score')}</span></div>`:''})()}</div>`;
+  if(RK.hist.length)h+=`<h3>${L('Rang-Verlauf','Rank over time')}</h3><div class="fig" id="cR"><svg></svg></div>`;
+  h+=`<h3>${L('Genauigkeit pro Tag','Accuracy per day')}</h3><div class="fig" id="cP"><svg></svg></div>
+      <h3>${L('Ø Zeit pro richtiger Note','Ø time per correct note')}</h3><div class="fig" id="cT"><svg></svg></div>
+      <h3>${L('Gespielte Tage','Days played')}</h3>`;
+  h+=[...D].reverse().map(d=>`<button class="day" data-k="${d.k}"><span>${dayLbl(d.k)}<small>${d.rounds} ${d.rounds===1?L('Runde','round'):L('Runden','rounds')} · ${d.n} ${L('Noten','notes')}</small></span><b>${Math.round(d.pct)} %</b><b>${d.r?sec(d.avg):'–'}</b><i>›</i></button>`).join('');
+  body.innerHTML=h;
+  if(RK.hist.length)lineChart($('cR'),RK.hist.slice(-30).map(x=>({l:dayLbl(dayKey(x.ts)),y:x.r})),{min:0,max:()=>RMAX+1,fmt:v=>String(Math.round(v)),col:'#c26a3c'});
+  const last=D.slice(-30);
+  lineChart($('cP'),last.map(d=>({l:dayLbl(d.k),y:d.pct})),{min:0,max:()=>100,fmt:v=>Math.round(v)+' %',col:'var(--acc)'});
+  const tp=last.filter(d=>d.r).map(d=>({l:dayLbl(d.k),y:d.avg}));
+  if(!tp.length)$('cT').outerHTML=L('<p class="note">Noch keine richtigen Antworten, daher keine Zeiten.</p>','<p class="note">No correct answers yet, so no times.</p>');else
+  lineChart($('cT'),tp,{min:0,max:p=>Math.max(1,Math.ceil(Math.max(...p.map(x=>x.y))*1.2)),fmt:v=>v.toFixed(1).replace('.',S.lang==='en'?'.':',')+' s',col:'var(--ok)'});
+}
+function renderDay(k){
+  const d=days().find(x=>x.k===k);if(!d)return renderHist();
+  $('hT').textContent=dayLbl(k,true);$('hBack').hidden=false;$('hMain').hidden=true;
+  const best=Math.max(...d.rs.map(x=>x.best)),chs=d.rs.filter(x=>x.ch);
+  let h=`<div class="big"><div><b>${d.rounds}</b><span>${L('Runden','rounds')}</span></div><div><b>${d.n}</b><span>${L('Noten','notes')}</span></div>
+    <div><b>${Math.round(d.pct)} %</b><span>${L('Ø Genauigkeit','Ø accuracy')}</span></div><div><b>${d.r?sec(d.avg):'–'}</b><span>${L('Ø Zeit','Ø time')}</span></div>
+    <div><b>${best}</b><span>${L('beste Serie','best streak')}</span></div>${chs.length?`<div><b>${sec(Math.min(...chs.map(x=>x.lim)))}</b><span>${L('bestes Challenge-Tempo','best challenge pace')}</span></div>`:''}</div>`;
+  h+=`<h3>${L('Runden','Rounds')}</h3>`+d.rs.map(x=>{const t=new Date(x.ts).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
+    return `<div class="rnd"><span>${t}</span><span>${x.m==='find'?L('Finden','Find'):L('Benennen','Name')} · ${x.n} ${L('Noten','notes')}${x.ch?` <small>· ${x.cm==='survival'||x.cm==='hard'?'Survival':L('Punkte','Points')}${x.pts!=null?' · '+x.pts+' '+(x.cm==='survival'?L('überlebt','survived'):L('Pkt','pts')):''}</small>`:''}</span><span>${Math.round(x.r/x.n*100)} %</span><span>${x.r?sec(x.st/x.r):'–'}</span></div>`}).join('');
+  h+=`<h3>${L('Pro Saite','Per string')}</h3>`+[0,1,2,3,4,5].map(s=>{const ok=d.rs.reduce((a,x)=>a+x.ps[s][0],0),n=d.rs.reduce((a,x)=>a+x.ps[s][1],0);if(!n)return '';
+    const p=Math.round(ok/n*100),col=p>=85?'var(--ok)':p>=60?'var(--acc)':'var(--bad)';
+    return `<div class="srow"><span>${strShort(s)}</span><div class="tr"><i style="width:${p}%;background:${col}"></i></div><span>${p} % · ${n} ${L('Noten','notes')}</span></div>`}).join('');
+  const W={};d.rs.forEach(x=>Object.entries(x.w).forEach(([kk,n])=>W[kk]=(W[kk]||0)+n));
+  const w=Object.entries(W).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  h+=`<h3>${L('Häufigste Fehler','Most common mistakes')}</h3>`+(w.length?'<ul class="weak">'+w.map(([kk,n])=>{const [s,pc]=kk.split(':').map(Number);
+    return `<li><span>${nm(pc,true)} ${L('auf','on')} ${strName(s)}</span><b>${n}× ${L('falsch','wrong')}</b></li>`}).join('')+'</ul>':L('<p class="note">Keine Fehler an diesem Tag.</p>','<p class="note">No mistakes that day.</p>'));
+  const det=$('hDet');det.innerHTML=h;det.hidden=false;
+  det.closest('.card').scrollTop=0;
+}
+$('hBody').addEventListener('click',e=>{const b=e.target.closest('.day');if(b)renderDay(b.dataset.k)});
+$('hF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;hFilter=b.dataset.v;renderHist()});
+$('hBack').addEventListener('click',renderHist);
+function openHist(){stopCountdown();busy=true;cancelAnimationFrame(raf);hideEl($('endSheet'));$('histSheet').hidden=false;renderHist()}
+$('histBtn').addEventListener('click',openHist);
+$('eHist').addEventListener('click',openHist);
+$('hClose').addEventListener('click',()=>{hideEl($('histSheet'));if($('play').hidden){renderToday();return}if(ROUNDLEN()&&R.total>=ROUNDLEN())newRound();else begin()});
+$('again').addEventListener('click',newRound);
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('setSheet').hidden)$('done').click();else if(!$('rankSheet').hidden)hideEl($('rankSheet'));else if(!$('testSheet').hidden)hideEl($('testSheet'));else if(!$('histSheet').hidden)$('hClose').click()});
+
+/* ---------- Rang & Einstufungstest ---------- */
+const TIERS=[{de:'Kupfer',en:'Copper',c:'#d07a45',c2:'#7e3d1d',dd:'Am Anfang',de2:'Getting started'},{de:'Bronze',en:'Bronze',c:'#c39a52',c2:'#6b4a1c',dd:'Kennt die Grundlagen',de2:'Knows the basics'},{de:'Eisen',en:'Iron',c:'#9a9ca2',c2:'#4a4c52',dd:'Meistens sicher',de2:'Mostly solid'},{de:'Stahl',en:'Steel',c:'#9cc3d8',c2:'#45677c',dd:'Kaum Fehler',de2:'Hardly any mistakes'},{de:'Damast',en:'Damascus',c:'#6a7082',c2:'#1f222a',dd:'Fehlerfrei und schnell',de2:'Flawless and fast'}];
+const DIVS=15,DSZ=100,RMAX=DIVS*DSZ-1,HOLD_DAYS=14,HYST=30;
+let RK={rating:null,div:null,lastRanked:0,lastTest:'',hist:[]};
+try{Object.assign(RK,JSON.parse(localStorage.getItem('gbt-rank'))||{})}catch(e){}
+const saveRK=()=>store('gbt-rank',RK);
+const RK_VER=2;
+if(RK.v!==RK_VER){if(RK.rating!=null){RK.legacy=true;RK.lastRanked=0;RK.lastTest=''}RK.v=RK_VER;saveRK()}
+const ROMAN=['I','II','III'];
+const tierOf=d=>TIERS[Math.floor(d/3)];
+const rankName=d=>`${L(tierOf(d).de,tierOf(d).en)} ${ROMAN[d%3]}`;
+const divOf=r=>Math.max(0,Math.min(DIVS-1,Math.floor(r/DSZ)));
+function rankStatus(){if(RK.rating==null||RK.div==null)return 'none';return Date.now()-RK.lastRanked>HOLD_DAYS*864e5?'hold':'ranked'}
+const testDoneToday=()=>RK.lastTest===dayKey(Date.now());
+let gid=0;
+function badge(d,px,dim){
+  const shield='M24 3 42 10v13c0 11-7.6 19-18 22C13.6 42 6 34 6 23V10z';
+  if(d==null)return `<svg width="${px}" height="${px}" viewBox="0 0 48 48" aria-hidden="true"><path d="${shield}" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="2" stroke-dasharray="4 3"/><text x="24" y="30" text-anchor="middle" font-family="Archivo Narrow,sans-serif" font-weight="700" font-size="16" fill="currentColor" fill-opacity=".55">?</text></svg>`;
+  const t=tierOf(d),id='bg'+(++gid);
+  return `<svg width="${px}" height="${px}" viewBox="0 0 48 48" aria-hidden="true" style="flex:none${dim?';filter:grayscale(1);opacity:.55':''}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.c}"/><stop offset="1" stop-color="${t.c2}"/></linearGradient></defs>
+    <path d="${shield}" fill="url(#${id})" stroke="rgba(255,255,255,.4)" stroke-width="1.5"/>
+    ${Math.floor(d/3)===4?'<path d="M10 16c6-4 10 4 16 0s10-4 12 0M9 24c6-4 10 4 16 0s10-4 14 0M10 32c6-4 10 4 16 0s9-3 11 0" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="1.4"/><circle cx="24" cy="9.5" r="2" fill="#e0602a"/>':''}
+    <path d="M24 6.5 39 12.3v10.6c0 9.3-6.3 16-15 18.8" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.2"/>
+    <text x="24" y="29.5" text-anchor="middle" font-family="Archivo Narrow,sans-serif" font-weight="700" font-size="14" fill="#fff">${ROMAN[d%3]}</text></svg>`;
+}
+/* Wertung: Genauigkeit^3.5 (Fehler wiegen schwer) x Tempofaktor (Ø Zeit der richtigen Antworten:
+   bis 1 s = 1, linear bis 0,55 bei 5 s). Beispiele: 100 % @ 2 s = Damast II, 100 % @ 3 s = Stahl III,
+   95 % @ 3 s = Stahl I, 91 % @ 3 s = Eisen III, 75 % @ 4 s = Bronze II */
+const ACC_EXP=3.5,SP_FAST=1,SP_SLOW=5,SP_MIN=.55;
+const speedF=t=>t<=SP_FAST?1:t>=SP_SLOW?SP_MIN:1-(t-SP_FAST)/(SP_SLOW-SP_FAST)*(1-SP_MIN);
+function perfOf(log){
+  if(!log.length)return 0;
+  const ok=log.filter(e=>e.ok),acc=ok.length/log.length;
+  if(!ok.length)return 0;
+  return Math.round(RMAX*Math.pow(acc,ACC_EXP)*speedF(mean(ok.map(e=>e.t))));
+}
+function setRating(r,src){
+  const old=RK.rating,oldDiv=RK.div;
+  r=Math.max(0,Math.min(RMAX,Math.round(r)));
+  const d=divOf(r);
+  RK.rating=r;
+  if(oldDiv==null||src==='test')RK.div=d;
+  else if(d>oldDiv)RK.div=d;
+  else if(r<oldDiv*DSZ-HYST)RK.div=d;      // Puffer gegen Hin-und-her
+  RK.lastRanked=Date.now();
+  RK.hist.push({ts:Date.now(),r,src});if(RK.hist.length>500)RK.hist=RK.hist.slice(-500);
+  saveRK();
+  return {old,oldDiv,r,div:RK.div,delta:old==null?0:r-old};
+}
+function rankFromRound(LG){
+  const st=rankStatus();
+  if(st==='none')return {msg:L('Noch kein Rang. Mach im Menü den Einstufungstest.','No rank yet. Take the placement test from the menu.')};
+  if(st==='hold')return {msg:L('Dein Rang ist nach der Pause pausiert. Erst der Test, dann zählen Runden wieder.','Your rank is on hold after the break. Take the test first, then rounds count again.')};
+  const ns=S.str.filter(Boolean).length,span=S.to-S.from+1;
+  if(ns<4||span<8||LG.length<10)return {msg:L('Zählt nicht für den Rang: mindestens 4 Saiten, 8 Bünde und 10 Noten.','Doesn\'t count for rank: needs at least 4 strings, 8 frets and 10 notes.')};
+  const perf=perfOf(LG);
+  const delta=Math.max(-60,Math.min(60,.15*(perf-RK.rating)));
+  const res=setRating(RK.rating+delta,'round');
+  if(res.div>res.oldDiv)beep(true);
+  return res;
+}
+function rankBlock(res){
+  if(res.msg)return `<div class="verdict" style="margin-top:0">${res.msg}</div>`;
+  const up=res.div>res.oldDiv,down=res.div<res.oldDiv;
+  return `<div class="rankchg ${up?'up':down?'down':''}">${badge(res.div,44)}<div><b>${up?L('Aufgestiegen: ','Promoted: '):down?L('Abgestiegen: ','Demoted: '):''}${rankName(res.div)}</b><span>Rating ${res.r} (${res.delta>=0?'+':'−'}${Math.abs(res.delta)})${down?' · '+L('hol ihn dir zurück','win it back'):''}</span></div></div>`;
+}
+function rankProgress(){
+  const d=RK.div;if(d>=DIVS-1)return {p:1,txt:L('Höchster Rang erreicht','Top rank reached')};
+  const p=Math.max(0,Math.min(1,(RK.rating-d*DSZ)/DSZ));
+  return {p,txt:L(`noch ${Math.max(0,(d+1)*DSZ-RK.rating)} bis ${rankName(d+1)}`,`${Math.max(0,(d+1)*DSZ-RK.rating)} to ${rankName(d+1)}`)};
+}
+function renderRankBox(){
+  const st=rankStatus(),box=$('rankBox');
+  if(isLocked()){box.innerHTML=`${badge(null,40)}<span><b>${L('Rang und Test','Rank and test')}</b><small>${L('Werden nach dem Grundlagen-Pfad freigeschaltet','Unlock after the basics path')}</small></span><i>›</i>`;return}
+  if(st==='none'){box.innerHTML=`${badge(null,40)}<span><b>${L('Noch kein Rang','No rank yet')}</b><small>${L('Einstufungstest machen, ca. 4 Minuten','Take the placement test, about 4 minutes')}</small></span><i>›</i>`;return}
+  const pr=rankProgress();
+  box.innerHTML=`${badge(RK.div,40,st==='hold')}<span><b>${rankName(RK.div)}${st==='hold'?` <small style="display:inline">· ${L('pausiert','on hold')}</small>`:''}</b><small>${st==='hold'?L('Test wiederholen, um ihn zu bestätigen','Retake the test to confirm it'):`Rating ${RK.rating} · ${pr.txt}`}</small>${st==='hold'?'':`<em class="rkbar"><i style="width:${pr.p*100}%"></i></em>`}</span><i>›</i>`;
+}
+function renderRankSheet(){
+  const st=rankStatus();let h='';
+  if(st==='none')h=`<h2>${L('Einstufungstest','Placement test')}</h2><p style="margin:0 0 8px">${L('Finde heraus, wo du stehst. Danach bekommst du deinen Rang.','Find out where you stand. You get your rank afterwards.')}</p>`;
+  else{
+    const pr=rankProgress();
+    h=`<div class="placed">${badge(RK.div,72,st==='hold')}<div><b>${rankName(RK.div)}</b><span>Rating ${RK.rating}${st==='hold'?' · '+L('pausiert','on hold'):''}</span></div></div>`;
+    if(st==='hold'&&RK.legacy)h+=`<div class="verdict">${L('Die Rang-Wertung wurde neu kalibriert. Mach den Test einmal neu, dein alter Rang wird dabei nicht eingerechnet.','Rank scoring has been recalibrated. Retake the test once; your old rank is not factored in.')}</div>`;
+    else if(st==='hold')h+=`<div class="verdict">${L(`Du hast ${HOLD_DAYS} Tage keine gewertete Runde gespielt. Mach den Test, um deinen Rang zu bestätigen. Er zählt 70 %, dein alter Rang 30 %.`,`You haven't played a ranked round for ${HOLD_DAYS} days. Take the test to confirm your rank. It counts 70 %, your old rank 30 %.`)}</div>`;
+    else h+=`<div class="rkprog"><em class="rkbar"><i style="width:${pr.p*100}%"></i></em><small>${pr.txt}</small></div>`;
+  }
+  const cur=RK.div==null?-1:Math.floor(RK.div/3);
+  h+=`<div class="ladder">${TIERS.map((t,i)=>`<div class="lrow${i===cur?' cur':''}">${badge(i*3+2,26)}<span>${L(t.de,t.en)} <small style="color:var(--mute);font-weight:400">· ${L(t.dd,t.de2)}</small></span><span>${i*3*DSZ}–${(i*3+3)*DSZ-1}</span></div>`).reverse().join('')}</div>`;
+  h+=`<p class="note">${L('Der Test hat zwei Teile: erst 18 Noten finden, dann 18 Noten benennen, auf allen Saiten, Bund 0–12. Tempo zählt mit. Einmal pro Tag. Danach bewegen normale Runden mit mindestens 4 Saiten und 8 Bünden deinen Rang. Nach 14 Tagen ohne gewertete Runde wird er pausiert.','The test has two parts: first find 18 notes, then name 18 notes, on all strings, frets 0–12. Speed counts. Once per day. After that, normal rounds with at least 4 strings and 8 frets move your rank. After 14 days without a ranked round it goes on hold.')}</p>`;
+  $('rkBody').innerHTML=h;
+  const b=$('rkTest');b.disabled=testDoneToday();
+  b.textContent=testDoneToday()?L('Nächster Test morgen','Next test tomorrow'):st==='none'?L('Test starten','Start test'):L('Test wiederholen','Retake test');
+}
+function openRank(){renderRankSheet();$('rankSheet').hidden=false}
+function openTestIntro(){
+  const re=rankStatus()!=='none';
+  $('tiBody').innerHTML=`<h2>${re?L('Einstufungstest wiederholen','Retake the placement test'):L('Einstufungstest','Placement test')}</h2>
+  <p style="margin:0">${L('Ca. 4 Minuten. Danach bekommst du deinen Rang. So läuft es ab:','About 4 minutes. You get your rank at the end. Here is how it goes:')}</p>
+  <ol class="steps">
+    <li><div><b>${L('Countdown 3-2-1','3-2-1 countdown')}</b><span>${L('Damit du bereit bist, bevor die Zeit zählt.','So you are ready before the clock starts.')}</span></div></li>
+    <li><div><b>${L('Teil 1: Finden · 18 Noten','Part 1: Find · 18 notes')}</b><span>${L('Oben steht eine Note, die gesuchte Saite leuchtet orange. Tippe die Note auf dieser Saite an.','A note is shown at the top and the target string glows orange. Tap that note on that string.')}</span></div></li>
+    <li><div><b>${L('Kurze Pause, dann wieder 3-2-1','Short break, then 3-2-1 again')}</b><span>${L('Ein Hinweis kündigt Teil 2 an.','A screen announces part 2.')}</span></div></li>
+    <li><div><b>${L('Teil 2: Benennen · 18 Noten','Part 2: Name · 18 notes')}</b><span>${L('Eine Position auf dem Griffbrett blinkt. Tippe unten den passenden Notennamen.','A position on the fretboard flashes. Tap the matching note name below.')}</span></div></li>
+    <li><div><b>${L('Ergebnis und Rang','Result and rank')}</b><span>${L('Du siehst Genauigkeit und Tempo pro Teil und deinen Rang.','You see accuracy and speed per part and your rank.')}</span></div></li>
+  </ol>
+  <div class="rules"><b>${L('Gut zu wissen','Good to know')}</b><ul>
+    <li>${L('Alle 6 Saiten, Bund 0–12. Deine Einstellungen gelten im Test nicht.','All 6 strings, frets 0–12. Your settings do not apply during the test.')}</li>
+    <li>${L('Es gibt kein Zeitlimit, aber Tempo zählt: unter 1 s pro Note gibt die volle Wertung.','There is no time limit, but speed counts: under 1 s per note scores in full.')}</li>
+    <li>${L('Fehler wiegen schwer. „Lösung zeigen“ zählt als Fehler.','Mistakes weigh heavily. "Show answer" counts as a mistake.')}</li>
+    <li>${L('Abbrechen über „Menü“: dann gibt es kein Ergebnis.','Cancel via "Menu": no result is recorded.')}</li>
+    <li>${L('Einmal pro Tag. Handy quer halten hilft.','Once per day. Holding the phone sideways helps.')}</li>
+  </ul></div>`;
+  hideEl($('rankSheet'));$('testSheet').hidden=false;
+}
+let TEST=null;
+const TEST_PER=3; // pro Saite und Teil -> 18 Noten pro Teil
+function testPlan(){
+  const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const zones=[[0,4],[5,8],[9,12]];
+  const stage=(mode,off)=>{const out=[];
+    for(let s=0;s<6;s++){
+      const used=new Set(),pcs=new Set();
+      zones.slice(0,TEST_PER).forEach(([lo,hi],i)=>{
+        const wantAcc=(s+i+off)%2===0;let f=rnd(lo,hi);
+        for(let k=0;k<60;k++){const ff=rnd(lo,hi),pc=(OPEN[s]+ff)%12;
+          if(used.has(ff)||(mode==='find'&&pcs.has(pc)))continue;
+          if(k<40&&(SH[pc].length>1)!==wantAcc)continue;f=ff;break}
+        used.add(f);pcs.add((OPEN[s]+f)%12);
+        out.push({s,f,pc:(OPEN[s]+f)%12,m:OPEN[s]+f,mode});
+      });
+    }
+    return shuffle(out)};
+  const plan=[...stage('find',0),...stage('name',1)];
+  plan.forEach((q,i)=>q.key='t'+i);
+  return plan;
+}
+function stageIntro(){
+  busy=true;clearMarks();shade();
+  const cd=$('cd'),n=$('cdN');
+  $('q').textContent='';$('sub').classList.remove('warn');
+  $('sub').innerHTML=L('<b>Teil 1 geschafft.</b> Jetzt Noten benennen.','<b>Part 1 done.</b> Now name the notes.');
+  S.mode='name';applyMode();
+  n.classList.add('stage');n.textContent=L('Teil 2: Benennen','Part 2: Name');n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');cd.hidden=false;
+  const tok=++cdTok;
+  setTimeout(()=>{if(tok!==cdTok)return;n.classList.remove('stage');begin()},1800);
+}
+function startTest(){
+  if(testDoneToday())return;
+  hideEl($('rankSheet'));
+  TEST={plan:testPlan(),n1:6*TEST_PER,s2:false,saved:JSON.parse(JSON.stringify(S)),prev:RK.legacy?null:RK.rating,prevDiv:RK.div};
+  Object.assign(S,{str:[true,true,true,true,true,true],from:0,to:12,cm:'off',nat:false,len:TEST.plan.length});drawKeys();
+  $('play').classList.add('testing');
+  drawBoard();
+  go('play');
+  newRound();
+}
+function endTest(){
+  if(!TEST)return;
+  Object.assign(S,TEST.saved);TEST=null;drawKeys();
+  $('play').classList.remove('testing');$('brandT').textContent='';
+  drawBoard();applyMode();
+}
+function finishTest(){
+  const LG=R.log,n1=TEST.n1,perf=perfOf(LG),prev=TEST.prev,prevDiv=TEST.prevDiv,re=prev!=null;
+  RK.lastTest=dayKey(Date.now());RK.legacy=false;
+  const res=setRating(re?.7*perf+.3*prev:perf,'test');
+  endTest();
+  const pct=pctOf(LG),okT=LG.filter(e=>e.ok).map(e=>e.t);
+  $('endT').textContent=re?L('Neu eingestuft','Re-ranked'):L('Eingestuft!','Placed!');
+  const chg=re&&prevDiv!=null&&prevDiv!==res.div?` · ${L('vorher','before')} ${rankName(prevDiv)}`:'';
+  $('eBig').innerHTML=`<div class="placed">${badge(res.div,80)}<div><b>${rankName(res.div)}</b><span>Rating ${res.r}${chg}</span></div></div>
+    ${[[LG.slice(0,n1),L('Finden','Find')],[LG.slice(n1),L('Benennen','Name')]].map(([a,lbl])=>{const t=a.filter(e=>e.ok).map(e=>e.t);return `<div><b>${pctOf(a)} %</b><span>${lbl} · ${t.length?sec(mean(t)):'–'}</span></div>`}).join('')}<div><b>${perf}</b><span>${L('Test-Wertung','Test score')}</span></div>`;
+  $('eRep').innerHTML=`<p class="note">${L('Ab jetzt bewegen normale Runden mit mindestens 4 Saiten und 8 Bünden deinen Rang. Nach 14 Tagen Pause wird er pausiert, bis du den Test wiederholst.','From now on, normal rounds with at least 4 strings and 8 frets move your rank. After a 14-day break it goes on hold until you retake the test.')}</p>`;
+  if(res.div===0)$('eRep').innerHTML+=`<div class="verdict">${L('Tipp: Der Grundlagen-Pfad im Menü erklärt Saiten, Notennamen und Bünde von null an.','Tip: the basics path in the menu explains strings, note names and frets from scratch.')}</div>`;
+  if(prevDiv==null||res.div>prevDiv)beep(true);
+  $('endSheet').hidden=false;
+}
+$('rankBox').addEventListener('click',()=>isLocked()?openPath():rankStatus()==='none'&&!testDoneToday()?openTestIntro():openRank());
+$('rkClose').addEventListener('click',()=>hideEl($('rankSheet')));
+$('rkTest').addEventListener('click',openTestIntro);
+$('tiStart').addEventListener('click',()=>{hideEl($('testSheet'));startTest()});
+$('tiLater').addEventListener('click',()=>hideEl($('testSheet')));
+
+/* ---------- Erster Start & Grundlagen-Pfad ---------- */
+let PATH={choice:null,done:[],unlocked:false};
+try{const v=JSON.parse(localStorage.getItem('gbt-path'));if(v)Object.assign(PATH,v);else if(HIST.length||RK.rating!=null){PATH.choice='pro';PATH.unlocked=true;store('gbt-path',PATH)}}catch(e){}
+const savePath=()=>store('gbt-path',PATH);
+const isLocked=()=>PATH.choice==='new'&&!PATH.unlocked;
+const modesLocked=()=>isLocked();
+const VIEWS=['onb','home','path','lesson','play'];
+function go(id){
+  const t=$(id),cur=VIEWS.map(v=>$(v)).find(v=>v!==t&&!v.hidden&&!v.classList.contains('fade-out'));
+  VIEWS.forEach(v=>{const e=$(v);if(e!==t&&e!==cur&&!e.hidden&&!e.classList.contains('fade-out'))e.hidden=true});
+  if(!cur){t.hidden=false;return}
+  swapView(cur,t);
+}
+/* Erster Start */
+function syncOnbLang(){$('onbLang').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.lang===S.lang))}
+$('onbLang').addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(!b)return;S.lang=b.dataset.lang;store('gbt-set',S);applyLang();syncOnbLang();drawKeys();renderToday()});
+document.querySelectorAll('[data-choice]').forEach(b=>b.addEventListener('click',()=>{
+  PATH.choice=b.dataset.choice;PATH.unlocked=PATH.choice==='pro';savePath();
+  if(PATH.choice==='new')openPath();
+  else{showHome();setTimeout(openTestIntro,250)}
+}));
+/* Schritte */
+const SNAME=s=>s===5?L('tiefe E','low E'):s===0?L('hohe e','high e'):SN[s];
+const NAT=['C','D','E','F','G','A','B'];
+const SUBS={};
+['A','B','C','D','E','F','G'].forEach((n,i)=>SUBS['4'+'abcdefg'[i]]={kind:'all',note:n,hints:true,max:3,lbl:n});
+[5,4,3,2,1,0].forEach((st,i)=>SUBS['5'+'abcdef'[i]]={kind:'str',s:st,hints:true,max:2,lbl:String(st+1)});
+[2,3,4,5,6].forEach((k,i)=>SUBS['6'+'abcde'[i]]={kind:'name',strs:[5,4,3,2,1,0].slice(0,k),n:8,max:1,hints:false,lbl:String(k)});
+const STEPS=[
+  {id:1,t:['Deine Saiten','Your strings'],d:['Namen, Nummern und ein Merksatz','Names, numbers and a memory aid']},
+  {id:2,t:['Das Musik-Alphabet','The musical alphabet'],d:['Nach G kommt wieder A','After G comes A again']},
+  {id:3,t:['Bünde = Halbtöne','Frets = half steps'],d:['Was ♯ bedeutet und wo es fehlt','What ♯ means and where it is missing']},
+  {id:4,t:['Jede Note finden','Find every note'],d:['A bis G, jeweils alle Stellen auf dem Griffbrett','A to G, every spot on the fretboard'],subs:['4a','4b','4c','4d','4e','4f','4g'],subl:['Note','Note']},
+  {id:5,t:['Saite für Saite','String by string'],d:['Alle Stammtöne auf einer Saite, von Saite 6 bis 1','All natural notes on one string, from string 6 to 1'],subs:['5a','5b','5c','5d','5e','5f'],subl:['Saite','String']},
+  {id:6,t:['Noten benennen','Name the notes'],d:['Erst 2 Saiten, dann immer mehr bis alle 6','Start with 2 strings, then more up to all 6'],subs:['6a','6b','6c','6d','6e'],subl:['Saiten','Strings']}];
+const ORDER=STEPS.flatMap(st=>st.subs||[st.id]);
+PATH.done=PATH.done.filter(u=>ORDER.includes(u));
+const unitDone=u=>PATH.done.includes(u);
+const stepDone=st=>(st.subs||[st.id]).every(unitDone);
+const unitOpen=u=>{const i=ORDER.indexOf(u);return i===0||unitDone(ORDER[i-1])};
+const unitState=u=>unitDone(u)?'done':unitOpen(u)?'open':'locked';
+const stepOf=u=>STEPS.find(st=>(st.subs||[st.id]).includes(u));
+const stepTitle=st=>L(st.t[0],st.t[1]);
+function unitTitle(u){
+  const c=SUBS[u];if(!c)return `${u}. ${stepTitle(stepOf(u))}`;
+  if(c.kind==='all')return `${u} · ${L(`Alle ${c.note} finden`,`Find every ${c.note}`)}`;
+  if(c.kind==='str')return `${u} · ${L(`Saite ${c.s+1} (${SNAME(c.s)})`,`String ${c.s+1} (${SNAME(c.s)})`)}`;
+  return `${u} · ${L(`Benennen auf ${c.strs.length} Saiten`,`Name on ${c.strs.length} strings`)}`;
+}
+const LOCK_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-label="gesperrt"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function renderBasics(){
+  const n=STEPS.filter(stepDone).length,lk=isLocked(),c=$('basicsCard');
+  c.innerHTML=`<b>${L('Grundlagen','Basics')}${PATH.choice==='new'?'':` <small style="font:500 14px Inter,sans-serif;color:var(--mute)">· ${L('zum Auffrischen','to brush up')}</small>`}</b><span>${n}/${STEPS.length} ${L('Schritte','steps')} · ${L('Saiten, Notennamen, Griffbrett','strings, note names, fretboard')}</span><em class="pbar"><i style="width:${PATH.done.length/ORDER.length*100}%"></i></em><i>›</i>`;
+  document.querySelectorAll('[data-start]').forEach(b=>{b.classList.toggle('locked',lk);b.querySelector(':scope>i').innerHTML=lk?LOCK_SVG:'›'});
+  $('hCh').disabled=lk;
+  const sk=$('skipPath');sk.hidden=!lk;sk.classList.remove('danger');sk.textContent=L('Pfad überspringen und alles freischalten','Skip the path and unlock everything');
+}
+$('basicsCard').addEventListener('click',()=>openPath());
+$('skipPath').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!b.classList.contains('danger')){b.classList.add('danger');b.textContent=L('Sicher? Nochmal tippen zum Freischalten','Sure? Tap again to unlock');return}
+  PATH.unlocked=true;savePath();renderToday();
+});
+$('pathReset').addEventListener('click',e=>{PATH.done=[];if(!PATH.choice)PATH.choice='pro';savePath();e.currentTarget.textContent=L('Zurückgesetzt','Reset done')});
+function openPath(){
+  if(TEST)endTest();stopCountdown();busy=true;cancelAnimationFrame(raf);hideEl($('endSheet'));
+  renderPath();go('path');
+}
+function renderPath(){
+  $('pathBar').style.width=PATH.done.length/ORDER.length*100+'%';
+  $('pathProg').textContent=`${STEPS.filter(stepDone).length}/${STEPS.length} ${L('Schritte geschafft','steps done')}${isLocked()?' · '+L('Nach Schritt 6 ist die ganze App frei','The whole app unlocks after step 6'):''}`;
+  const lockedTxt=L('Erst den Schritt davor abschließen','Finish the previous step first');
+  $('pathList').innerHTML=STEPS.map(st=>{
+    if(!st.subs){const ss=unitState(st.id);
+      return `<button class="pstep ${ss}" data-unit="${st.id}" ${ss==='locked'?'disabled':''}><em>${ss==='done'?'✓':st.id}</em><span><b>${stepTitle(st)}</b><small>${ss==='locked'?lockedTxt:L(st.d[0],st.d[1])}</small></span><i>${ss==='done'?L('Wiederholen','Repeat'):ss==='open'?'Start':''}</i></button>`}
+    const dn=st.subs.filter(unitDone).length,all=dn===st.subs.length,any=st.subs.some(u=>unitState(u)!=='locked'),ss=all?'done':any?'open':'locked';
+    return `<div class="pstep pgroup ${ss}"><em>${all?'✓':st.id}</em><span><b>${stepTitle(st)}</b><small>${ss==='locked'?lockedTxt:L(st.d[0],st.d[1])} · ${dn}/${st.subs.length}</small>
+      <span class="subs"><small class="subl">${L(st.subl[0],st.subl[1])}</small>${st.subs.map(u=>{const us=unitState(u);return `<button class="psub ${us}" data-unit="${u}" ${us==='locked'?'disabled':''} aria-label="${unitTitle(u)}">${SUBS[u].lbl}</button>`}).join('')}</span></span></div>`;
+  }).join('');
+}
+$('pathList').addEventListener('click',e=>{const b=e.target.closest('[data-unit]');if(!b||b.disabled)return;const v=b.dataset.unit;openUnit(/^\d+$/.test(v)?+v:v)});
+$('pathBack').addEventListener('click',showHome);
+$('lsBack').addEventListener('click',()=>{LS=null;renderPath();go('path')});
+/* Bausteine */
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function choiceQ(p,correct,pool,extra){const opts=shuf([correct,...shuf(pool.filter(x=>x!==correct)).slice(0,3)]);return Object.assign({k:'ch',p,opts,ans:opts.indexOf(correct)},extra||{})}
+function sDiagram(labels){return `<div class="sd">${[0,1,2,3,4,5].map(s=>`<button class="sdr" data-s="${s}" style="--t:${THICK[s]+1}px" aria-label="${L('Saite','String')} ${s+1}"><span class="sdl">${labels?`<b>${s+1}</b>${SNAME(s)}`:''}</span><i></i></button>`).join('')}</div>`}
+const ABC=['A','B','C','D','E','F','G'],ABCM={A:57,B:59,C:60,D:62,E:64,F:65,G:67};
+function abcRow(){return `<div class="abc">${ABC.map(n=>`<button class="abt" data-m="${ABCM[n]}">${n}</button>`).join('')}<span class="loop">→ ${L('wieder von vorn','starts over')}</span>${['A','B','C'].map(n=>`<button class="abt rep" data-m="${ABCM[n]+12}">${n}</button>`).join('')}</div>`}
+function fretRow(){return `<div class="frow">${Array.from({length:13},(_,f)=>{const pc=(4+f)%12,nat=SH[pc].length===1,pair=[4,5,11,0].includes(pc)&&nat;
+  return `<button class="fc${nat?'':' acc'}${pair?' pair':''}" data-m="${52+f}"><small>${f===0?L('leer','open'):f}</small>${SH[pc]}</button>`}).join('')}</div>`}
+function flash(el){el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),450)}
+/* Inhalte */
+const EXPL={
+  1:()=>`<p>${L('Eine Gitarre hat 6 Saiten. <b>Saite 6</b> ist die dickste und klingt am tiefsten, <b>Saite 1</b> ist die dünnste und klingt am höchsten. Im Bild liegt Saite 1 oben, so wie du beim Spielen auf den Hals schaust.','A guitar has 6 strings. <b>String 6</b> is the thickest and sounds lowest, <b>string 1</b> is the thinnest and sounds highest. In the picture string 1 is on top, the way you look down at the neck while playing.')}</p>
+    <p>${L('Leer angeschlagen heißen sie von dick nach dünn <b>E A D G B E</b>. Merksatz: <b>E</b>ine <b>A</b>lte <b>D</b>ame <b>G</b>eht <b>H</b>eute <b>E</b>inkaufen. Im Deutschen heißt das B oft H, in FretForge sagen wir immer B.','Played open, from thick to thin, they are <b>E A D G B E</b>. Memory aid: <b>E</b>ddie <b>A</b>te <b>D</b>ynamite, <b>G</b>ood <b>B</b>ye <b>E</b>ddie.')}</p>
+    ${sDiagram(true)}<p class="note">${L('Tippe eine Saite an, um sie zu hören.','Tap a string to hear it.')}</p>`,
+  2:()=>`<p>${L('Musik kommt mit nur <b>7 Buchstaben</b> aus: <b>A B C D E F G</b>. Nach G fängt es wieder bei A an, nur höher.','Music uses only <b>7 letters</b>: <b>A B C D E F G</b>. After G it starts again at A, just higher.')}</p>
+    <p>${L('Diese 7 Töne heißen <b>Stammtöne</b>. Auch deine leeren Saiten (E A D G B E) sind Stammtöne.','These 7 notes are called <b>natural notes</b>. Your open strings (E A D G B E) are natural notes too.')}</p>
+    ${abcRow()}<p class="note">${L('Tippe einen Buchstaben, um ihn zu hören.','Tap a letter to hear it.')}</p>`,
+  4:()=>`<p>${L('Jetzt geht es aufs Griffbrett. Jeder Ton kommt auf jeder Saite vor. So findest du ihn: Starte beim Namen der leeren Saite und zähle Bund für Bund in Halbtönen hoch, wie in Schritt 3.','Now onto the fretboard. Every note appears on every string. Here is how to find it: start with the open string\'s name and count up fret by fret in half steps, like in step 3.')}</p>
+    <p>${L('Zwei Orientierungshilfen: Die <b>Punkte</b> auf dem Hals sitzen bei Bund 3, 5, 7, 9 und 12. Und <b>Bund 12</b> ist immer derselbe Ton wie die leere Saite, nur eine Oktave höher.','Two landmarks help: the <b>dots</b> on the neck sit at frets 3, 5, 7, 9 and 12. And <b>fret 12</b> is always the same note as the open string, one octave higher.')}</p>
+    <p>${L('Deine Aufgabe: Finde <b>alle A</b> zwischen Bund 0 und 12, danach alle B, C und so weiter bis G. Jede Note ist ein eigener Teilschritt (4a bis 4g). Hängst du, hilft der Tipp-Knopf.','Your task: find <b>every A</b> between fret 0 and 12, then every B, C and so on up to G. Each note is its own sub-step (4a to 4g). If you get stuck, use the hint button.')}</p>`,
+  5:()=>`<p>${L('Jetzt bleibst du auf <b>einer Saite</b> und findest dort alle 7 Stammtöne in zufälliger Reihenfolge.','Now you stay on <b>one string</b> and find all 7 natural notes on it, in random order.')}</p>
+    <p>${L('Du fängst mit Saite 6 an (tiefes E) und arbeitest dich bis Saite 1 hoch. Jede gefundene Note bleibt stehen, am Ende ist die ganze Saite beschriftet.','You start with string 6 (low E) and work your way up to string 1. Every note you find stays on the board, so at the end the whole string is labelled.')}</p>`,
+  6:()=>`<p>${L('Jetzt umgekehrt: Eine Position leuchtet, du sagst, <b>welche Note</b> es ist.','Now the other way round: a position lights up and you say <b>which note</b> it is.')}</p>
+    <p>${L('Erst auf den zwei tiefsten Saiten, dann kommt jeweils eine dazu, bis alle 6 dabei sind. Pro Teilschritt 8 Fragen, höchstens 1 Fehler.','First on the two lowest strings, then one more string each time until all 6 are in. 8 questions per sub-step, at most 1 mistake.')}</p>
+    <p>${L('Nach dem letzten Teilschritt ist die ganze App frei.','After the last sub-step the whole app is unlocked.')}</p>`,
+  3:()=>`<p>${L('Jeder <b>Bund</b> macht den Ton genau einen <b>Halbton</b> höher.','Each <b>fret</b> raises the note by exactly one <b>half step</b>.')}</p>
+    <p>${L('Zwischen den meisten Stammtönen liegt noch ein Ton. Er heißt wie der untere Ton mit <b>♯</b> (Kreuz): Zwischen C und D liegt <b>C♯</b>.','Between most natural notes there is one more note. It takes the lower note\'s name plus <b>♯</b> (sharp): between C and D lies <b>C♯</b>.')}</p>
+    <p>${L('<b>Ausnahme:</b> Zwischen <b>E und F</b> und zwischen <b>B und C</b> liegt nichts. Dort ist der nächste Bund direkt der nächste Buchstabe.','<b>Exception:</b> between <b>E and F</b> and between <b>B and C</b> there is nothing. There the next fret is simply the next letter.')}</p>
+    ${fretRow()}<p class="note">${L('So sieht das auf der tiefen E-Saite aus, Bund 0 bis 12. Die Paare E–F und B–C sind markiert. Tippe einen Bund an, um ihn zu hören.','This is the low E string, frets 0 to 12. The pairs E–F and B–C are marked. Tap a fret to hear it.')}</p>`
+};
+function makeQuiz(id){
+  if(id===1){
+    const qs=shuf([0,1,2,3,4,5]).slice(0,4).map((s,i)=>({k:'tap',ans:s,m:OPEN[s],p:i%2?L(`Tippe auf Saite ${s+1}.`,`Tap string ${s+1}.`):L(`Tippe auf die ${SNAME(s)}-Saite.`,`Tap the ${SNAME(s)} string.`)}));
+    const names=[0,1,2,3,4,5].map(SNAME);
+    const a=Math.floor(Math.random()*6),b=Math.floor(Math.random()*6);
+    qs.push(choiceQ(L(`Wie heißt Saite ${a+1}?`,`What is string ${a+1} called?`),SNAME(a),names,{m:OPEN[a]}));
+    qs.push(choiceQ(L(`Welche Nummer hat die ${SNAME(b)}-Saite?`,`Which number is the ${SNAME(b)} string?`),String(b+1),['1','2','3','4','5','6'],{m:OPEN[b]}));
+    qs.push(choiceQ(L('Welche Saite ist die dickste und tiefste?','Which string is the thickest and lowest?'),L('Saite 6','String 6'),[L('Saite 1','String 1'),L('Saite 3','String 3'),L('Saite 4','String 4'),L('Saite 6','String 6')],{m:OPEN[5],why:L('Saite 6 ist das tiefe E.','String 6 is the low E.')}));
+    qs.push(choiceQ(L('Die leeren Saiten von dick nach dünn:','The open strings from thick to thin:'),'E A D G B E',['E A G D B E','A D G B E E','E B G D A E','E A D G B E'],{why:L('Eine Alte Dame Geht Heute Einkaufen.','Eddie Ate Dynamite, Good Bye Eddie.')}));
+    return shuf(qs);
+  }
+  if(id===2){
+    /* Nur Fragen über die Grenze G -> A: das Alphabet selbst setzen wir voraus */
+    const X=L('H','C'); // H als typischer deutscher Stolperstein, englisch ein normaler Buchstabe
+    const wrapWhy=L('Nach G geht es wieder mit A los.','After G it starts again at A.');
+    const qs=[
+      choiceQ(L('Was kommt nach G?','What comes after G?'),'A',[X,'A','F','B'],{m:69,why:wrapWhy}),
+      choiceQ(L('Was kommt vor A?','What comes before A?'),'G',['G','B',X,'F'],{m:67,why:wrapWhy}),
+      choiceQ(L('Was kommt zwei Buchstaben nach F?','What comes two letters after F?'),'A',[X,'A','G','B'],{m:69,why:L('F, G, dann wieder A.','F, G, then A again.')}),
+      choiceQ(L('Was kommt zwei Buchstaben vor B?','What comes two letters before B?'),'G',['G','F','A',X],{m:67,why:L('B, A, dann zurück zu G.','B, A, then back to G.')}),
+      choiceQ(L('Nach G kommt wieder A. Wie klingt dieses A im Vergleich zum ersten?','After G comes A again. How does this A sound compared to the first one?'),L('Gleich, nur höher','The same, just higher'),[L('Gleich, nur höher','The same, just higher'),L('Ganz anders','Completely different'),L('Tiefer','Lower'),L('Genau gleich hoch','Exactly the same pitch')],{m:69,why:L('Es ist derselbe Ton eine Oktave höher.','It is the same note one octave higher.')})];
+    return shuf(qs);
+  }
+  if(id===3){
+    const qs=[],up=pc=>(pc+1)%12,near=pc=>[-2,-1,1,2,3].map(d=>SH[(pc+d+12)%12]);
+    const why=pc=>pc===4?L('Zwischen E und F liegt nichts.','There is nothing between E and F.'):pc===11?L('Zwischen B und C liegt nichts.','There is nothing between B and C.'):L(`${SH[pc]} plus ein Halbton ist ${SH[pc]}♯.`,`${SH[pc]} plus a half step is ${SH[pc]}♯.`);
+    [4,11,...shuf([0,2,5,7,9]).slice(0,2)].forEach(pc=>{const a=SH[up(pc)];qs.push(choiceQ(L(`Welcher Ton liegt einen Bund über ${SH[pc]}?`,`Which note is one fret above ${SH[pc]}?`),a,[...near(up(pc)),a],{m:60+up(pc),why:why(pc)}))});
+    const pr=shuf([[0,2],[2,4],[5,7],[7,9],[9,11]])[0];
+    qs.push(choiceQ(L(`Welcher Ton liegt zwischen ${SH[pr[0]]} und ${SH[pr[1]]}?`,`Which note lies between ${SH[pr[0]]} and ${SH[pr[1]]}?`),SH[pr[0]+1],[...near(pr[0]+1),SH[pr[0]+1]],{m:61+pr[0]}));
+    const pair=Math.random()<.5?['E','F']:['B','C'];
+    qs.push(choiceQ(L(`Liegt zwischen ${pair[0]} und ${pair[1]} noch ein Ton?`,`Is there a note between ${pair[0]} and ${pair[1]}?`),L('Nein','No'),[L('Ja, ein ♯-Ton','Yes, a ♯ note'),L('Ja, zwei Töne','Yes, two notes'),L('Nein','No')],{why:L('E–F und B–C liegen direkt nebeneinander.','E–F and B–C sit right next to each other.')}));
+    [[5,1+Math.floor(Math.random()*4)],[4,1+Math.floor(Math.random()*4)]].forEach(([s,f])=>{const pc=(OPEN[s]+f)%12;
+      qs.push(choiceQ(L(`${SNAME(s)}-Saite, Bund ${f}: welcher Ton?`,`${SNAME(s)} string, fret ${f}: which note?`).replace(/^./,c=>c.toUpperCase()),SH[pc],[...near(pc),SH[pc]],{m:OPEN[s]+f,why:L(`Von ${SN[s]} aus ${f} Halbtöne hoch.`,`${f} half steps up from ${SN[s]}.`)}))});
+    return shuf(qs);
+  }
+  return [];
+}
+/* Übungen auf dem Griffbrett */
+const PC_OF=n=>SH.indexOf(n);
+function lessonBoard(){
+  const gc=cols(),dir=S.lefty?'rtl':'ltr';
+  let h=`<div class="nums" style="grid-template-columns:${gc};direction:${dir}">${Array.from({length:MAXF+1},(_,f)=>`<span>${f}</span>`).join('')}</div><div class="board lboard" style="grid-template-columns:${gc};direction:${dir}">`;
+  [3,5,7,9].forEach(f=>h+=`<div class="inl" style="grid-column:${f+1}"><i></i></div>`);
+  h+=`<div class="inl d1" style="grid-column:${MAXF+1}"><i></i></div><div class="inl d2" style="grid-column:${MAXF+1}"><i></i></div>`;
+  for(let s=0;s<6;s++)for(let f=0;f<=MAXF;f++)h+=`<button class="c${f===0?' open':''}" style="grid-row:${s+1};grid-column:${f+1};--t:${THICK[s]}px" data-s="${s}" data-f="${f}" aria-label="${L('Saite','String')} ${s+1}, ${L('Bund','fret')} ${f}">${f===0?`<b class="olab">${SN[s]}</b>`:''}</button>`;
+  return h+'</div>';
+}
+const LCELL=(s,f)=>$('lsBody').querySelector(`.lboard .c[data-s="${s}"][data-f="${f}"]`);
+function ldot(cell,cls,txt){const d=document.createElement('span');d.className='dot '+cls;d.textContent=txt||'';cell.appendChild(d);return d}
+function boardActive(strs){$('lsBody').querySelectorAll('.lboard .c').forEach(c=>{const on=strs.includes(+c.dataset.s);c.classList.toggle('off',!on);c.classList.toggle('dim',!on)})}
+const maxTxt=c=>c.kind==='name'?L(`${c.n} Fragen, höchstens ${c.max} Fehler`,`${c.n} questions, at most ${c.max} mistake${c.max>1?'s':''}`):L(`Höchstens ${c.max} Fehler`,`At most ${c.max} mistakes`);
+function countPath(s,f){
+  if(f===0)return L('leere Saite','open string');
+  if(f<=6){const p=[];for(let k=0;k<=f;k++)p.push(SH[(OPEN[s]+k)%12]);return `${L('leer','open')} ${p.join(' → ')} = ${L('Bund','fret')} ${f}`}
+  const p=[];for(let k=12;k>=f;k--)p.push(SH[(OPEN[s]+k)%12]);
+  return `${L('Bund 12 ist wieder','fret 12 is')} ${SN[s]}, ${L('dann runter','then down')}: ${p.join(' → ')} = ${L('Bund','fret')} ${f}`;
+}
+
+/* Ablauf einer Lektion */
+let LS=null;
+function openStep(id){
+  const st=STEPS.find(x=>x.id===id);
+  LS={step:id,phase:'explain',qs:makeQuiz(id),i:0,right:0,busy:false};
+  $('lsT').textContent=`${id}. ${stepTitle(st)}`;$('lsP').textContent='';
+  $('lsBody').innerHTML=EXPL[id]()+`<div class="lsgo"><button class="pri" id="lsGo">${L('Zum Quiz','To the quiz')}</button><small>${L(`${LS.qs.length} Fragen, ab ${Math.ceil(LS.qs.length*.8)} richtig ist der Schritt geschafft`,`${LS.qs.length} questions, ${Math.ceil(LS.qs.length*.8)} correct to pass`)}</small></div>`;
+  go('lesson');
+}
+function showExplain(u){
+  const st=stepOf(u),c=SUBS[u];
+  LS={step:u,phase:'explain',c};
+  $('lsT').textContent=unitTitle(u);$('lsP').textContent='';
+  $('lsBody').innerHTML=EXPL[st.id]()+`<div class="lsgo"><button class="pri" id="lsGo">${L('Los geht\'s','Let\'s go')}</button><small>${maxTxt(c)}</small></div>`;
+}
+function openUnit(u){
+  if(!SUBS[u])return openStep(u);
+  const first=stepOf(u).subs[0]===u;
+  if(first)showExplain(u);
+  else{LS={step:u,c:SUBS[u]};$('lsT').textContent=unitTitle(u);startUnit()}
+  go('lesson');
+}
+function startUnit(){
+  const c=SUBS[LS.step];
+  Object.assign(LS,{c,phase:'ex',mist:0,busy:false,qi:0});
+  if(c.kind==='all'){const pc=PC_OF(c.note);LS.targets=[];for(let s=0;s<6;s++)for(let f=0;f<=MAXF;f++)if((OPEN[s]+f)%12===pc)LS.targets.push(s+':'+f);LS.found=new Set()}
+  if(c.kind==='str')LS.seq=shuf(NAT);
+  if(c.kind==='name'){const pos=[];c.strs.forEach(s=>{for(let f=0;f<=MAXF;f++)if(SH[(OPEN[s]+f)%12].length===1)pos.push([s,f])});LS.pos=shuf(pos).slice(0,c.n)}
+  $('lsT').textContent=unitTitle(LS.step);$('lsP').textContent='';
+  const head=c.kind==='all'?L(`Finde alle ${c.note}`,`Find every ${c.note}`):c.kind==='name'?L('Welche Note ist markiert?','Which note is marked?'):'';
+  $('lsBody').innerHTML=`<div class="fhead"><h3 class="qp" id="uQ">${head}</h3><span class="fstat" id="fStat"></span>${c.hints?`<button class="ghost" id="lsHint">${L('Tipp','Hint')}</button>`:''}</div>${lessonBoard()}${c.kind==='name'?`<div class="keys nat7 lkeys">${NAT.map(n=>`<button data-n="${n}" class="nat">${n}</button>`).join('')}</div>`:''}<p class="qf" id="qf"></p>`;
+  if(c.kind==='all')$('qf').textContent=L('Bund 0 bis 12, auf allen 6 Saiten.','Frets 0 to 12, on all 6 strings.');
+  if(c.kind==='str'){boardActive([c.s]);nextStr()}
+  if(c.kind==='name'){boardActive(c.strs);nextName()}
+  updStat();
+}
+function updStat(){
+  const c=LS.c;
+  const prog=c.kind==='all'?`<b>${LS.found.size}/${LS.targets.length}</b> ${L('gefunden','found')}`:c.kind==='str'?`<b>${Math.min(LS.qi,7)}/7</b>`:`<b>${Math.min(LS.qi,c.n)}/${c.n}</b>`;
+  $('fStat').innerHTML=`${prog} · ${L('Fehler','mistakes')} <b>${LS.mist}/${c.max}</b>`;
+}
+function mistake(cell,m,extra){
+  LS.mist++;updStat();
+  if(cell){const d=ldot(cell,'bad',SH[m%12]);setTimeout(()=>d.remove(),900)}
+  $('qf').innerHTML=`<b class="down">${L('Das ist','That is')} ${SH[m%12]}.</b> ${extra||''}`;
+  if(LS.mist>LS.c.max){LS.busy=true;setTimeout(()=>unitResult(false),1100);return true}
+  return false;
+}
+function nextStr(){
+  const c=LS.c;
+  if(LS.qi>=7){LS.busy=true;$('uQ').textContent=L(`Saite ${c.s+1} komplett!`,`String ${c.s+1} complete!`);$('qf').innerHTML=L('Alle Stammtöne dieser Saite auf einen Blick.','All natural notes of this string at a glance.');updStat();setTimeout(()=>{if(LS&&LS.phase==='ex')unitResult(true)},2200);return}
+  $('uQ').textContent=L(`Finde ${LS.seq[LS.qi]} auf Saite ${c.s+1}`,`Find ${LS.seq[LS.qi]} on string ${c.s+1}`);
+  $('qf').textContent='';
+  $('lsBody').querySelectorAll('.lboard .dot.hint').forEach(d=>d.remove());
+  LS.busy=false;updStat();
+}
+function nextName(){
+  const c=LS.c;
+  $('lsBody').querySelectorAll('.lboard .dot').forEach(d=>d.remove());
+  $('lsBody').querySelectorAll('.lkeys button').forEach(b=>b.classList.remove('ok','bad'));
+  if(LS.qi>=c.n)return unitResult(true);
+  const [s,f]=LS.pos[LS.qi];ldot(LCELL(s,f),'q');
+  $('qf').textContent=L(`Saite ${s+1}, Bund ${f}`,`String ${s+1}, fret ${f}`);
+  LS.busy=false;updStat();
+}
+function unitTap(cell){
+  const c=LS.c,s=+cell.dataset.s,f=+cell.dataset.f,m=OPEN[s]+f;
+  pluck(m);
+  if(c.kind==='name')return;
+  if(c.kind==='all'){
+    const key=s+':'+f;if(LS.found.has(key))return;
+    if(m%12===PC_OF(c.note)){
+      LS.found.add(key);cell.querySelector('.hint')?.remove();ldot(cell,'ok',c.note);updStat();
+      if(LS.found.size===LS.targets.length){LS.busy=true;$('qf').innerHTML=`<b class="up">${L(`Alle ${c.note} gefunden!`,`Found every ${c.note}!`)}</b>`;setTimeout(()=>{if(LS&&LS.phase==='ex')unitResult(true)},1200)}
+    }else mistake(cell,m,L(`Gesucht ist ${c.note}.`,`Looking for ${c.note}.`));
+    return;
+  }
+  if(c.kind==='str'){
+    if(s!==c.s){$('qf').innerHTML=L(`Bleib auf <b>Saite ${c.s+1}</b>.`,`Stay on <b>string ${c.s+1}</b>.`);return}
+    const n=LS.seq[LS.qi];
+    if(SH[m%12]===n){if(!cell.querySelector('.ok'))ldot(cell,'ok',n);cell.querySelector('.hint')?.remove();$('qf').innerHTML=`<b class="up">${L('Richtig!','Correct!')}</b>`;LS.qi++;LS.busy=true;updStat();setTimeout(()=>{if(LS&&LS.phase==='ex')nextStr()},600)}
+    else mistake(cell,m,L(`Gesucht ist ${n}.`,`Looking for ${n}.`));
+  }
+}
+function nameKey(b){
+  const [s,f]=LS.pos[LS.qi],m=OPEN[s]+f,ans=SH[m%12],ok=b.dataset.n===ans;
+  LS.busy=true;pluck(m);
+  b.classList.add(ok?'ok':'bad');if(!ok)$('lsBody').querySelector(`.lkeys [data-n="${ans}"]`).classList.add('ok');
+  const cell=LCELL(s,f);cell.querySelector('.dot.q')?.remove();ldot(cell,ok?'ok':'bad',ans);
+  LS.qi++;
+  if(ok){updStat();$('qf').innerHTML=`<b class="up">${L('Richtig!','Correct!')}</b>`}
+  else if(mistake(null,m,countPath(s,f)))return;
+  else $('qf').innerHTML=`<b class="down">${L('Das ist','That is')} ${ans}.</b> ${countPath(s,f)}`;
+  setTimeout(()=>{if(LS&&LS.phase==='ex')nextName()},ok?650:1900);
+}
+function unitHint(){
+  const c=LS.c;let s,f;
+  if(c.kind==='all'){const t=LS.targets.map(x=>x.split(':').map(Number)).filter(([a,b])=>!LS.found.has(a+':'+b)).sort((a,b)=>b[0]-a[0])[0];if(!t)return;[s,f]=t}
+  else if(c.kind==='str'){s=c.s;const pc=PC_OF(LS.seq[LS.qi]);f=[...Array(MAXF+1).keys()].find(k=>(OPEN[s]+k)%12===pc)}
+  else return;
+  $('qf').innerHTML=`<b>${L('Tipp','Hint')}:</b> ${L(`${SNAME(s)}-Saite`,`${SNAME(s)} string`)}: ${countPath(s,f)}`;
+  const cell=LCELL(s,f);if(cell&&!cell.querySelector('.hint,.ok'))ldot(cell,'hint');
+}
+function unitResult(pass){
+  LS.phase='result';$('lsP').textContent='';
+  const u=LS.step,st=stepOf(u),nxt=ORDER[ORDER.indexOf(u)+1];
+  let extra='',unlockedNow=false;
+  if(pass){
+    if(!unitDone(u)){
+      PATH.done.push(u);
+      if(stepDone(STEPS[STEPS.length-1])&&PATH.choice==='new'&&!PATH.unlocked){PATH.unlocked=true;unlockedNow=true;S.nat=true;store('gbt-set',S);drawKeys()}
+      savePath();
+    }
+    beep(true);
+  }
+  if(unlockedNow)extra=L('<b>Grundlagen abgeschlossen, die ganze App ist frei.</b> „Nur Stammtöne“ ist für den Anfang eingeschaltet, umstellen kannst du das in den Einstellungen.','<b>Basics complete, the whole app is unlocked.</b> "Natural notes only" is switched on to start with; you can change it in the settings.');
+  else if(pass&&stepDone(st)&&st.subs[st.subs.length-1]===u)extra=L(`<b>Schritt ${st.id} geschafft!</b>`,`<b>Step ${st.id} complete!</b>`);
+  const canNext=pass&&nxt!=null;
+  $('lsBody').innerHTML=`<div class="lres ${pass?'pass':'fail'}"><b>${pass?(LS.mist===0?L('Perfekt','Perfect'):`${LS.mist} ${L('Fehler',LS.mist===1?'mistake':'mistakes')}`):L('Zu viele Fehler','Too many mistakes')}</b><h3>${pass?L('Geschafft!','Done!'):L('Noch nicht ganz','Not quite yet')}</h3>
+    <p>${pass?(extra?extra+(canNext?'<br>':''):'')+(canNext?L(`Als Nächstes: ${unitTitle(nxt)}`,`Next up: ${unitTitle(nxt)}`):''):L(`Erlaubt sind ${LS.c.max} Fehler. Zähl ruhig Bund für Bund von der leeren Saite aus.`,`Up to ${LS.c.max} mistakes are allowed. Take your time and count fret by fret from the open string.`)}</p>
+    <div class="acts" style="position:static;box-shadow:none;background:none;padding:0;margin:14px 0 0">
+      <button class="ghost" id="lsPath">${L('Übersicht','Overview')}</button>
+      ${pass?'':`<button class="ghost" id="lsExpl">${L('Erklärung','Explanation')}</button>`}
+      <button class="${pass?'ghost':'pri'}" id="lsRetry">${pass?L('Nochmal üben','Practice again'):L('Nochmal','Try again')}</button>
+      ${canNext&&!unlockedNow?`<button class="pri" id="lsNext">${L('Weiter','Continue')}</button>`:''}
+      ${unlockedNow?`<button class="pri" id="lsHome">${L('Zum Menü','To the menu')}</button>`:''}
+    </div></div>`;
+}
+function renderQ(){
+  const q=LS.qs[LS.i];LS.busy=false;
+  $('lsP').textContent=`${LS.i+1}/${LS.qs.length}`;
+  $('lsBody').innerHTML=`<div class="qz"><h3 class="qp">${q.p}</h3>${q.k==='tap'?sDiagram(false):''}${q.k==='ch'?`<div class="qo">${q.opts.map((o,i)=>`<button data-o="${i}">${o}</button>`).join('')}</div>`:''}<p class="qf" id="qf"></p></div>`;
+}
+function lAnswer(ok,el,good){
+  LS.busy=true;if(ok)LS.right++;
+  el.classList.add(ok?'ok':'bad');if(!ok&&good)good.classList.add('ok');
+  const q=LS.qs[LS.i];
+  if(q.k==='tap')$('lsBody').querySelectorAll('.sdr').forEach(r=>{const s=+r.dataset.s;r.querySelector('.sdl').innerHTML=`<b>${s+1}</b>${SNAME(s)}`});
+  $('qf').innerHTML=(ok?`<b class="up">${L('Richtig!','Correct!')}</b> `:`<b class="down">${L('Nicht ganz.','Not quite.')}</b> `)+(q.why||'');
+  if(q.m!=null)pluck(q.m);
+  setTimeout(()=>{if(!LS||LS.phase!=='quiz')return;LS.i++;LS.i<LS.qs.length?renderQ():renderResult()},ok?1000:2200);
+}
+function renderResult(){
+  LS.phase='result';$('lsP').textContent='';
+  const n=LS.qs.length,pass=LS.right>=Math.ceil(n*.8),nxt=ORDER[ORDER.indexOf(LS.step)+1];
+  if(pass){if(!unitDone(LS.step)){PATH.done.push(LS.step);savePath()}beep(true)}
+  const canNext=pass&&nxt!=null;
+  $('lsBody').innerHTML=`<div class="lres ${pass?'pass':'fail'}"><b>${LS.right}/${n}</b><h3>${pass?L('Schritt geschafft!','Step complete!'):L('Noch nicht ganz','Not quite yet')}</h3>
+    <p>${pass?(canNext?L(`Als Nächstes: ${unitTitle(nxt)}`,`Next up: ${unitTitle(nxt)}`):''):L(`Zum Bestehen brauchst du ${Math.ceil(n*.8)} von ${n}. Schau dir die Erklärung nochmal an oder versuch es gleich nochmal.`,`You need ${Math.ceil(n*.8)} out of ${n} to pass. Look at the explanation again or try again right away.`)}</p>
+    <div class="acts" style="position:static;box-shadow:none;background:none;padding:0;margin:14px 0 0">
+      <button class="ghost" id="lsPath">${L('Übersicht','Overview')}</button>
+      ${pass?'':`<button class="ghost" id="lsExpl">${L('Erklärung','Explanation')}</button>`}
+      <button class="${pass?'ghost':'pri'}" id="lsRetry">${pass?L('Nochmal üben','Practice again'):L('Nochmal','Try again')}</button>
+      ${canNext?`<button class="pri" id="lsNext">${L('Weiter','Continue')}</button>`:''}
+    </div></div>`;
+}
+$('lsBody').addEventListener('click',e=>{
+  if(!LS)return;
+  const id=e.target.closest('button')?.id,isSub=!!SUBS[LS.step];
+  if(id==='lsGo'){if(isSub)startUnit();else{LS.phase='quiz';renderQ()}return}
+  if(id==='lsHint'){unitHint();return}
+  if(id==='lsHome'){showHome();return}
+  if(id==='lsPath'){LS=null;renderPath();go('path');return}
+  if(id==='lsRetry'){if(isSub)startUnit();else{LS={...LS,phase:'quiz',qs:makeQuiz(LS.step),i:0,right:0};renderQ()}return}
+  if(id==='lsExpl'){isSub?showExplain(LS.step):openStep(LS.step);return}
+  if(id==='lsNext'){openUnit(ORDER[ORDER.indexOf(LS.step)+1]);return}
+  if(LS.phase==='explain'){
+    const r=e.target.closest('.sdr');if(r){pluck(OPEN[+r.dataset.s]);flash(r);return}
+    const t=e.target.closest('.abt,.fc');if(t){pluck(+t.dataset.m);flash(t)}
+    return;
+  }
+  if(LS.phase==='ex'){
+    if(LS.busy)return;
+    const k=e.target.closest('.lkeys [data-n]');if(k){nameKey(k);return}
+    const c=e.target.closest('.lboard .c');if(c)unitTap(c);
+    return;
+  }
+  if(LS.phase!=='quiz'||LS.busy)return;
+  const q=LS.qs[LS.i];
+  if(q.k==='tap'){const r=e.target.closest('.sdr');if(!r)return;const s=+r.dataset.s;lAnswer(s===q.ans,r,$('lsBody').querySelector(`.sdr[data-s="${q.ans}"]`))}
+  else{const b=e.target.closest('[data-o]');if(!b)return;lAnswer(+b.dataset.o===q.ans,b,$('lsBody').querySelector(`[data-o="${q.ans}"]`))}
+});
+
+/* ---------- Startseite ---------- */
+function streakDays(){
+  const set=new Set(HIST.map(x=>dayKey(x.ts)));let n=0;const d=new Date();
+  if(!set.has(dayKey(d)))d.setDate(d.getDate()-1);
+  while(set.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function renderToday(){
+  const t=HIST.filter(x=>dayKey(x.ts)===dayKey(Date.now())),a=agg(t),st=streakDays();
+  $('today').innerHTML=(t.length?L(`<span>Heute: <b>${a.rounds}</b> ${a.rounds===1?'Runde':'Runden'}</span><span><b>${Math.round(a.pct)} %</b> richtig</span>`,`<span>Today: <b>${a.rounds}</b> ${a.rounds===1?'round':'rounds'}</span><span><b>${Math.round(a.pct)} %</b> correct</span>`):L('<span>Heute noch nicht gespielt</span>','<span>Not played yet today</span>'))
+    +(st>1?L(`<span><b>${st}</b> Tage in Folge</span>`,`<span><b>${st}</b> days in a row</span>`):'');
+  renderRankBox();renderBasics();
+  $('hCh').classList.toggle('on',CH());$('hChV').textContent=L({off:'aus',points:'Punkte',survival:'Survival'},{off:'off',points:'points',survival:'survival'})[S.cm];
+}
+function showHome(){
+  if(TEST)endTest();
+  stopCountdown();busy=true;cancelAnimationFrame(raf);
+  hideEl($('endSheet'));go('home');renderToday();
+}
+function startMode(m){
+  S.mode=m;store('gbt-set',S);applyMode();
+  go('play');newRound();
+}
+document.querySelectorAll('[data-start]').forEach(b=>b.addEventListener('click',()=>modesLocked()?openPath():startMode(b.dataset.start)));
+$('hCh').addEventListener('click',()=>{if(isLocked())return;S.cm={off:'points',points:'survival',survival:'off'}[S.cm];store('gbt-set',S);renderToday()});
+$('hHist').addEventListener('click',openHist);
+$('hSet').addEventListener('click',openSet);
+$('toHome').addEventListener('click',showHome);
+$('eHome').addEventListener('click',showHome);
+
+applyLang();drawBoard();drawKeys();applyMode();
+if(PATH.choice==null){renderToday();go('onb');syncOnbLang()}else showHome();
+{const sp=$('splash');const end=()=>{if(sp.isConnected)sp.remove()};
+ sp.addEventListener('animationend',e=>{if(e.target===sp)end()});
+ sp.addEventListener('click',()=>{sp.classList.add('fade-out');setTimeout(end,170)});
+ setTimeout(end,2600);}
+setTimeout(()=>{if(!isLocked()&&rankStatus()!=='ranked'&&!testDoneToday()&&!$('home').hidden&&$('setSheet').hidden&&$('histSheet').hidden){rankStatus()==='none'?openTestIntro():openRank()}},2500);
+}
+</script>
+</body>
+</html>
