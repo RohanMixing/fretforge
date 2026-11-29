@@ -79,4 +79,19 @@ Beim Ändern von gespeicherten Strukturen an bestehende Daten denken (Migration 
 
 - **Tonerkennung übers Mikrofon**: Note auf der echten Gitarre spielen statt tippen.
 - **Eingebauter Tuner**.
-- Beide sollen **dieselbe Pitch-Detection** nutzen (eine gemeinsame Funktion/Modul, z. B. Autokorrelation/YIN über `getUserMedia` + `AnalyserNode`/AudioWorklet). Für Capacitor wird die Mikrofon-Berechtigung (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`) nötig.
+- Beide sollen **dieselbe Pitch-Detection** nutzen (ein gemeinsames Modul über `getUserMedia` + AudioWorklet/`AnalyserNode`). Für Capacitor wird die Mikrofon-Berechtigung nötig (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`).
+
+### Vorgaben für die Pitch-Detection
+
+| Bereich | Vorgabe | Warum |
+|---|---|---|
+| Signalverarbeitung | Browser: `echoCancellation`, `noiseSuppression`, `autoGainControl` auf `false`. Android-App: unbearbeitete Audioquelle (`UNPROCESSED`, sonst `VOICE_RECOGNITION`), nie die Telefonie-Quelle | Sprach-Processing drückt gehaltene Töne weg oder lässt sie pumpen |
+| Verfahren | McLeod (MPM) oder YIN, für JS die Bibliothek „pitchy“; keine reine FFT-Spitze | findet den Grundton auch, wenn das Mikro 82 Hz kaum hört, keine Oktavfehler |
+| Frequenzgang/EQ | keine Korrektur pro Gerät | Tonhöhe hängt an der Periode, nicht am Pegel |
+| Messfenster | 2.048–4.096 Samples bei 48 kHz (ca. 40–85 ms); für Bass später größer | tiefes E braucht mehrere Perioden |
+| Anschlag | erste ca. 100 ms nach dem Einschwingen ignorieren | gezupfte Saiten sind beim Anschlag kurz zu hoch |
+| Stabilität | Noise Gate, Mindest-Sicherheit (clarity) vor jeder Anzeige, Median über mehrere Messungen | keine springende Nadel, keine Fehlauslöser |
+| Kammerton | einstellbar, Standard 440 Hz (auch 442, 432) | Bands und Aufnahmen weichen ab |
+| Stimmungen | Standard zuerst, später Drop D und weitere | häufigste Abweichungen |
+
+„pitchy“ ist die einzige vorgesehene Abhängigkeit. Sie muss lokal im Projekt liegen (kein CDN), damit die App offline läuft.
