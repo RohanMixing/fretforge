@@ -288,6 +288,37 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
 .psub.locked{opacity:.45;cursor:default}
 .lkeys{margin-top:8px}
 .empty{background:var(--bg);border-radius:12px;padding:24px;text-align:center;color:var(--mute)}
+/* ---------- Stimmgerät ---------- */
+.tunerv{display:flex;flex-direction:column;gap:12px;flex:1}
+.tunerv .vhead .seg button{min-height:36px;padding:0 10px;font-size:14px}
+.tna4{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px;white-space:nowrap}
+.tnmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.tnnote{font:700 clamp(64px,16vh,128px)/.95 'Archivo Narrow',sans-serif;min-width:2ch;transition:color .15s}
+.tnnote small{display:block;font:500 14px/1.4 Inter,sans-serif;color:var(--mute);margin-top:4px}
+.tunerv.idle .tnnote{color:var(--mute)}
+.tunerv.ok .tnnote{color:var(--ok)}
+.tmeter{position:relative;width:min(680px,100%);height:58px;border-radius:12px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.tmeter .zone{position:absolute;top:0;bottom:0;left:45%;width:10%;background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.tmeter .tk{position:absolute;bottom:0;width:1px;height:14px;background:var(--line)}
+.tmeter .tk.c{height:100%;background:var(--mute);opacity:.5}
+.tmeter .tl{position:absolute;top:4px;transform:translateX(-50%);font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tneedle{position:absolute;top:6px;bottom:6px;width:6px;margin-left:-3px;border-radius:3px;background:var(--acc);left:var(--x,50%);transition:left .09s linear,background .15s,opacity .2s}
+.tunerv.idle .tneedle{opacity:.25}
+.tunerv.ok .tneedle{background:var(--ok)}
+.tnstat{font:700 20px/1.2 'Archivo Narrow',sans-serif;min-height:1.2em}
+.tunerv.ok .tnstat{color:var(--ok)}
+.tnhz{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums;min-height:1.5em}
+.tnstrs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.tnstrs button{min-width:52px;height:52px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font:700 20px/1 'Archivo Narrow',sans-serif;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tnstrs button small{font:500 11px/1 Inter,sans-serif;color:var(--mute)}
+.tnstrs button.auto{font:600 14px/1 Inter,sans-serif}
+.tnstrs button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.tnstrs button.lock,.tnstrs button.auto.lock{background:var(--acc);border-color:var(--acc);color:#fff}
+.tnstrs button.lock small{color:#fff}
+.tnstrs button.tuned:not(.lock){border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.tnmsg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;max-width:520px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+@media(max-height:440px){.tunerv{gap:6px}.tnmain{gap:6px}.tnnote{font-size:64px}.tmeter{height:46px}.tnstrs button{height:44px;min-width:46px}}
+@media(prefers-reduced-motion:reduce){.tneedle{transition:none}}
 </style>
 </head>
 <body>
@@ -335,6 +366,27 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
     <div class="lsbody" id="lsBody"></div>
   </section>
 
+  <section class="tunerv idle" id="tuner" hidden>
+    <header class="vhead">
+      <button class="icon" id="tnBack" aria-label="Menü"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span data-en="Menu">Menü</span></button>
+      <h2 data-en="Tuner">Stimmgerät</h2>
+      <div class="tna4"><span data-en="Concert A">Kammerton</span><div class="seg" id="tnA4"><button data-v="432">432</button><button data-v="440">440</button><button data-v="442">442</button></div></div>
+    </header>
+    <div class="tnmain">
+      <div class="tnnote" id="tnNote">–<small id="tnStr">&nbsp;</small></div>
+      <div class="tmeter" aria-hidden="true">
+        <div class="zone"></div>
+        <span class="tk" style="left:0%"></span><span class="tk" style="left:25%"></span><span class="tk c" style="left:50%"></span><span class="tk" style="left:75%"></span><span class="tk" style="left:100%"></span>
+        <span class="tl" style="left:6%">−50</span><span class="tl" style="left:25%">−25</span><span class="tl" style="left:75%">+25</span><span class="tl" style="left:94%">+50</span>
+        <i class="tneedle" id="tnNeedle"></i>
+      </div>
+      <div class="tnstat" id="tnStat" aria-live="polite"></div>
+      <div class="tnhz" id="tnHz"></div>
+      <div class="tnmsg" id="tnMsg" hidden></div>
+    </div>
+    <div class="tnstrs" id="tnStrs"></div>
+  </section>
+
   <section class="home" id="home">
     <div class="hero">
       <svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true">
@@ -355,6 +407,7 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
       <button class="mode" data-start="name"><b data-en="Name">Benennen</b><span data-en="A position flashes, you say which note it is.">Eine Position blinkt, du sagst, welche Note es ist.</span><small class="lockt" data-en="Unlocks after the basics">Nach den Grundlagen freigeschaltet</small><i>›</i></button>
       <div class="chrow">
         <button class="icon toggle" id="hCh"><span>Challenge</span> <em id="hChV">aus</em></button>
+        <button class="icon" id="hTun"><span data-en="Tuner">Stimmgerät</span></button>
         <button class="icon" id="hHist"><span data-en="History">Verlauf</span></button>
         <button class="icon" id="hSet"><span data-en="Settings">Einstellungen</span></button>
       </div>
@@ -407,6 +460,7 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
       <div class="row"><span data-en="Notes">Noten</span><div class="seg" data-k="nat"><button data-v="0" data-en="All">Alle</button><button data-v="1" data-en="Natural notes only">Nur Stammtöne</button></div></div>
       <div class="row"><span data-en="Hand">Hand</span><div class="seg" data-k="lefty"><button data-v="0" data-en="Right">Rechts</button><button data-v="1" data-en="Left">Links</button></div></div>
       <div class="row"><span data-en="Sound">Ton</span><div class="seg" data-k="sound"><button data-v="1" data-en="On">An</button><button data-v="0" data-en="Off">Aus</button></div></div>
+      <div class="row"><span data-en="Concert A">Kammerton</span><div class="seg" data-k="a4"><button data-v="432">432 Hz</button><button data-v="440">440 Hz</button><button data-v="442">442 Hz</button></div></div>
       <div class="row"><span>Challenge</span><div class="seg" data-k="cm"><button data-v="off" data-en="Off">Aus</button><button data-v="points" data-en="Points">Punkte</button><button data-v="survival">Survival</button></div></div>
       <div class="row"><span data-en="Start pace">Start-Tempo</span><div class="seg" data-k="start"><button data-v="3">3 s</button><button data-v="5">5 s</button><button data-v="8">8 s</button></div></div>
       <div class="row"><span data-en="Round">Runde</span><div class="seg" data-k="len"><button data-v="20">20</button><button data-v="50">50</button><button data-v="100">100</button><button data-v="0" data-en="Endless">Endlos</button></div></div>
@@ -453,6 +507,8 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
   </div>
 </div>
 
+<script src="audioInput.js"></script>
+<script src="pitch.js"></script>
 <script>
 {
 const OPEN=[64,59,55,50,45,40];              // MIDI, Saite 1 (hohes e) bis 6 (tiefes E)
@@ -465,7 +521,7 @@ const $=id=>document.getElementById(id);
 
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(d,v):d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const S=load('gbt-set',{mode:'find',str:[true,true,true,true,true,true],from:0,to:12,acc:'sharp',h:false,lefty:false,sound:true,len:50,ch:false,start:5,nat:false});
+const S=load('gbt-set',{mode:'find',str:[true,true,true,true,true,true],from:0,to:12,acc:'sharp',h:false,lefty:false,sound:true,len:50,ch:false,start:5,nat:false,a4:440,tuning:'std'});
 if(!S.cm)S.cm=S.ch?'points':'off';
 if(S.cm==='hard')S.cm='survival';
 const SURV_START=6,SURV_STEP=10,SURV_FACTOR=.9,SURV_MIN=1;
@@ -499,12 +555,12 @@ const strName=s=>L('Saite ','String ')+strShort(s);
 
 /* ---------- Ton: gezupfte Saite (Karplus-Strong) ---------- */
 let ac;
-function pluck(m){
+function pluck(m,hz){
   if(!S.sound)return;
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
     if(ac.state==='suspended')ac.resume();
-    const f=440*2**((m-69)/12),sr=ac.sampleRate,N=Math.max(2,Math.round(sr/f)),len=sr*1.5|0;
+    const f=hz||440*2**((m-69)/12),sr=ac.sampleRate,N=Math.max(2,Math.round(sr/f)),len=sr*1.5|0;
     const b=ac.createBuffer(1,len,sr),d=b.getChannelData(0),w=new Float32Array(N);
     for(let i=0;i<N;i++)w[i]=Math.random()*2-1;
     let p=0;
@@ -1107,7 +1163,7 @@ try{const v=JSON.parse(localStorage.getItem('gbt-path'));if(v)Object.assign(PATH
 const savePath=()=>store('gbt-path',PATH);
 const isLocked=()=>PATH.choice==='new'&&!PATH.unlocked;
 const modesLocked=()=>isLocked();
-const VIEWS=['onb','home','path','lesson','play'];
+const VIEWS=['onb','home','path','lesson','play','tuner'];
 function go(id){
   const t=$(id),cur=VIEWS.map(v=>$(v)).find(v=>v!==t&&!v.hidden&&!v.classList.contains('fade-out'));
   VIEWS.forEach(v=>{const e=$(v);if(e!==t&&e!==cur&&!e.hidden&&!e.classList.contains('fade-out'))e.hidden=true});
@@ -1455,6 +1511,99 @@ $('lsBody').addEventListener('click',e=>{
   else{const b=e.target.closest('[data-o]');if(!b)return;lAnswer(+b.dataset.o===q.ans,b,$('lsBody').querySelector(`[data-o="${q.ans}"]`))}
 });
 
+/* ---------- Mikrofon + Pitch-Detection (Module audioInput.js, pitch.js) ----------
+   Hier nur die Verbindung: Mikrofon-Quelle -> Detektor -> Callback. Beide Module kennen die UI nicht. */
+const PITCH={det:null,
+  async start(onPitch){
+    this.stop();
+    /* AudioContext synchron in der Nutzergeste anlegen/fortsetzen: nach dem await wäre die Geste weg. Nicht auf resume() warten. */
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume().catch(()=>{});
+    const {source}=await FFAudioInput.start(ac);
+    this.det=FFPitch.attach(source,onPitch);
+  },
+  stop(){if(this.det){this.det.stop();this.det=null}FFAudioInput.stop()},
+  get on(){return FFAudioInput.active}
+};
+
+/* ---------- Stimmgerät ---------- */
+const TUNINGS={std:{de:'Standard',en:'Standard',m:[64,59,55,50,45,40]}}; // wie OPEN: Index 0 = Saite 1 (hohe e). Später Drop D usw.
+const TUN={lock:null};
+const IN_TUNE=5; // ± Cent
+const fToM=f=>69+12*Math.log2(f/S.a4);
+const mToF=m=>S.a4*2**((m-69)/12);
+const tStrs=()=>(TUNINGS[S.tuning]||TUNINGS.std).m;
+const octName=m=>{const r=Math.round(m);return nm(((r%12)+12)%12)+(Math.floor(r/12)-1)};
+function renderTunerStrings(cur,tuned){
+  const ms=tStrs();
+  $('tnStrs').innerHTML=`<button class="auto${TUN.lock==null?' lock':''}" data-i="-1">Auto</button>`+[5,4,3,2,1,0].map(i=>
+    `<button data-i="${i}" class="${TUN.lock===i?'lock':''}${cur===i?' on':''}${cur===i&&tuned?' tuned':''}" aria-label="${strName(i)}">${nm(ms[i]%12)}<small>${i+1}</small></button>`).join('');
+  $('tnA4').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.a4));
+}
+let tnCur=null,tnTuned=false;
+function tunerIdle(){
+  const v=$('tuner');v.classList.add('idle');v.classList.remove('ok');
+  $('tnNeedle').style.setProperty('--x','50%');
+  $('tnNote').firstChild.textContent='–';$('tnStr').innerHTML=TUN.lock!=null?strName(TUN.lock)+' · '+L('fest','locked'):'&nbsp;';
+  $('tnStat').textContent=L('Spiel eine leere Saite an','Play an open string');
+  $('tnHz').innerHTML='&nbsp;';
+}
+function onTunerPitch(p){
+  if(!p){tunerIdle();return}
+  const m=fToM(p.f),ms=tStrs();
+  let i=TUN.lock;
+  if(i==null){i=0;ms.forEach((x,k)=>{if(Math.abs(m-x)<Math.abs(m-ms[i]))i=k})}
+  const c=(m-ms[i])*100,ok=Math.abs(c)<=IN_TUNE,v=$('tuner');
+  v.classList.remove('idle');v.classList.toggle('ok',ok);
+  $('tnNote').firstChild.textContent=nm(ms[i]%12);
+  $('tnStr').textContent=strName(i)+(TUN.lock!=null?' · '+L('fest','locked'):'');
+  $('tnNeedle').style.setProperty('--x',(50+Math.max(-50,Math.min(50,c)))+'%');
+  const ac2=Math.abs(c),semi=Math.round(ac2/100);
+  $('tnStat').textContent=ok?L('Gestimmt ✓','In tune ✓')
+    :ac2>=100?(c<0?L(`${semi} Halbt${semi===1?'on':'öne'} zu tief`,`${semi} half step${semi===1?'':'s'} flat`):L(`${semi} Halbt${semi===1?'on':'öne'} zu hoch`,`${semi} half step${semi===1?'':'s'} sharp`))
+    :c<0?L(`${Math.round(ac2)} Cent zu tief · höher stimmen`,`${Math.round(ac2)} cents flat · tune up`):L(`${Math.round(ac2)} Cent zu hoch · tiefer stimmen`,`${Math.round(ac2)} cents sharp · tune down`);
+  $('tnHz').textContent=`${dec(p.f.toFixed(1))} Hz · ${octName(m)}`;
+  if(i!==tnCur||ok!==tnTuned){tnCur=i;tnTuned=ok;renderTunerStrings(i,ok)}
+}
+function tunerMsg(html,retry){
+  const el=$('tnMsg');el.hidden=!html;
+  el.innerHTML=html?html+(retry?`<button class="pri" id="tnRetry">${L('Nochmal','Try again')}</button>`:''):'';
+}
+async function tunerStart(){
+  tunerIdle();tunerMsg('');
+  $('tnStat').textContent=L('Mikrofon wird gestartet …','Starting the microphone …');
+  try{await PITCH.start(onTunerPitch);if(!tnActive||document.hidden)tunerStop();else tunerIdle()} // Ansicht inzwischen verlassen?
+  catch(e){
+    $('tnStat').textContent='';
+    const c=e&&e.code; // Codes aus audioInput.js
+    tunerMsg(c==='denied'?L('Kein Zugriff aufs Mikrofon. Erlaube den Zugriff in den Einstellungen des Browsers bzw. der App.','No access to the microphone. Allow access in the browser or app settings.')
+      :c==='nomic'?L('Kein Mikrofon gefunden.','No microphone found.')
+      :c==='busy'?L('Das Mikrofon wird gerade von einer anderen App benutzt.','The microphone is in use by another app.')
+      :c==='unsupported'?L('Hier ist kein Mikrofon-Zugriff möglich.','Microphone access is not available here.')
+      :L('Das Mikrofon ließ sich nicht starten.','The microphone could not be started.'),true);
+  }
+}
+let tnActive=false; // Stimmgerät-Ansicht offen (unabhängig von der Ein-/Ausblend-Animation)
+function tunerStop(){PITCH.stop()}
+function openTuner(){
+  if(TEST)endTest();stopCountdown();busy=true;cancelAnimationFrame(raf);hideEl($('endSheet'));
+  tnActive=true;tnCur=null;tnTuned=false;renderTunerStrings();go('tuner');tunerStart();
+}
+$('hTun').addEventListener('click',openTuner);
+$('tnBack').addEventListener('click',showHome);
+$('tnMsg').addEventListener('click',e=>{if(e.target.id==='tnRetry')tunerStart()});
+$('tnStrs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
+  if(i<0||TUN.lock===i)TUN.lock=null;
+  else{TUN.lock=i;pluck(null,mToF(tStrs()[i]))}   // Referenzton im eingestellten Kammerton
+  renderTunerStrings(tnCur,tnTuned);
+});
+$('tnA4').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.a4=+b.dataset.v;store('gbt-set',S);renderTunerStrings(tnCur,tnTuned)});
+document.addEventListener('visibilitychange',()=>{
+  if(!tnActive)return;
+  if(document.hidden)tunerStop();else if(!PITCH.on)tunerStart();
+});
+
 /* ---------- Startseite ---------- */
 function streakDays(){
   const set=new Set(HIST.map(x=>dayKey(x.ts)));let n=0;const d=new Date();
@@ -1471,6 +1620,7 @@ function renderToday(){
 }
 function showHome(){
   if(TEST)endTest();
+  tnActive=false;tunerStop();
   stopCountdown();busy=true;cancelAnimationFrame(raf);
   hideEl($('endSheet'));go('home');renderToday();
 }

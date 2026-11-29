@@ -6,10 +6,22 @@ Ziel: Android-App (später iOS) mit **Capacitor**. Deshalb muss der Code komplet
 
 ## Aufbau
 
-Alles steckt in einer einzigen [index.html](index.html): HTML, CSS und JS, keine Abhängigkeiten, kein Framework.
+Kein Framework, keine Abhängigkeiten, kein Build. Drei Dateien:
+
+| Datei | Aufgabe | kennt |
+|---|---|---|
+| [index.html](index.html) | App: HTML, CSS, UI und Spiellogik | beide Module |
+| [audioInput.js](audioInput.js) | **nur** Mikrofon-Zugriff (`getUserMedia`, Fehlercodes), global `FFAudioInput` | nichts |
+| [pitch.js](pitch.js) | **nur** Pitch-Detection (MPM, Gate, Anschlag, Median), global `FFPitch` | nichts (bekommt einen AudioNode) |
+
+Die Module sind **klassische Scripts mit globalem Namespace, keine ES-Module**: `<script src>` funktioniert auch beim direkten Öffnen per `file://` (ES-Module nicht) und in der Capacitor-WebView. Sie werden vor dem Haupt-Script geladen. Trennung einhalten: Mikrofon-Code nur in `audioInput.js`, Erkennung nur in `pitch.js`, Texte/DOM nur in `index.html`.
+
+Lokal testen: `.claude/launch.json` startet `python -m http.server 8765`. Auf `localhost` ist `getUserMedia` verfügbar, ohne Mikrofon lässt es sich mit einem Oszillator über `MediaStreamDestination` vortäuschen. `FFPitch.mpm(buffer, sampleRate)` ist eine reine Funktion und direkt mit synthetischen Signalen testbar.
+
+Aufbau von index.html:
 
 - **CSS** (`<style>`, oben): Farben als Tokens auf `:root` mit `light-dark()`, `data-theme` erzwingt hell/dunkel. Viele `@media`-Regeln für schmale/niedrige Viewports (`max-height:440px` = Handy quer).
-- **HTML**: Splash, dann `#app` mit den Views `#onb` (Erststart), `#home`, `#path` (Grundlagen-Übersicht), `#lesson`, `#play`, plus Sheets (Overlays) `#setSheet`, `#rankSheet`, `#testSheet`, `#histSheet`, `#endSheet`. Umschalten der Views über `go(id)` (Liste `VIEWS`).
+- **HTML**: Splash, dann `#app` mit den Views `#onb` (Erststart), `#home`, `#path` (Grundlagen-Übersicht), `#lesson`, `#play`, `#tuner`, plus Sheets (Overlays) `#setSheet`, `#rankSheet`, `#testSheet`, `#histSheet`, `#endSheet`. Umschalten der Views über `go(id)` (Liste `VIEWS`).
 - **JS** (ein `<script>`, in einem Block `{ … }` gekapselt), grob in dieser Reihenfolge:
   - Konstanten: `OPEN` (MIDI der leeren Saiten, Index 0 = hohe e, 5 = tiefe E), `SN`, `SH`/`FL` (Notennamen ♯/♭), `MAXF=12`
   - `S` = Einstellungen, `L()`/`applyLang()`, `nm()` (Notenname je nach Vorzeichen-Einstellung)
@@ -19,6 +31,8 @@ Alles steckt in einer einzigen [index.html](index.html): HTML, CSS und JS, keine
   - Einstellungen, Verlauf (`saveRound`, `renderHist`, `renderDay`, `lineChart` als eigenes SVG)
   - Rang & Einstufungstest
   - Erststart & Grundlagen-Pfad (`STEPS`, `SUBS`, `EXPL`, `makeQuiz`, Lektions-Logik)
+  - `PITCH`: dünne Verbindung `FFAudioInput` → `FFPitch` (legt den gemeinsamen `AudioContext` `ac` synchron in der Nutzergeste an)
+  - Stimmgerät (`TUNINGS`, `openTuner`, `onTunerPitch`, `tunerStart/Stop`)
   - Startseite (`renderToday`, `showHome`, `startMode`) und Init ganz unten
 
 ## Modi
@@ -47,7 +61,7 @@ Nur `localStorage`, alle Zugriffe in try/catch (`load()`/`store()`). Schlüssel:
 
 | Schlüssel | Inhalt |
 |---|---|
-| `gbt-set` | Einstellungen `S` (Sprache, Modus, Saiten, Bünde, Vorzeichen, Challenge, …) |
+| `gbt-set` | Einstellungen `S` (Sprache, Modus, Saiten, Bünde, Vorzeichen, Challenge, Kammerton `a4`, Stimmung `tuning`, …) |
 | `gbt-stats` | Trefferstatistik pro `"saite:pitchclass"` als `[richtig, falsch]`, steuert die Gewichtung in `pick()` |
 | `gbt-hist` | Liste gespielter Runden (max. 3000) für den Verlauf |
 | `gbt-last-find` / `gbt-last-name` | Werte der letzten Runde für den Vergleich |
@@ -71,15 +85,20 @@ Beim Ändern von gespeicherten Strukturen an bestehende Daten denken (Migration 
 
 ## Capacitor / offline
 
-- Keine Server-Abhängigkeit einbauen. Alles muss aus der lokalen Datei laufen.
-- Aktuell werden die Schriften (Archivo Narrow, Inter) von Google Fonts geladen. Für die App lokal einbinden, sonst fehlen sie offline.
-- Web Audio braucht eine Nutzergeste, bevor der `AudioContext` läuft (ist bereits so gelöst: erst beim ersten Tippen).
+Als Nächstes wird die App mit Capacitor für Android verpackt (später iOS). Alles, was dafür jetzt schon gilt:
 
-## Geplant
+- Keine Server-Abhängigkeit einbauen. Alles muss aus lokalen Dateien laufen, relative Pfade (`audioInput.js`, nicht `/audioInput.js`).
+- **Web-Dateien** (`index.html`, `audioInput.js`, `pitch.js`, später Schriften/Icons) beim Einrichten nach `www/` verschieben und in `capacitor.config` als `webDir: 'www'` eintragen. Nicht `webDir: '.'`, sonst landet `android/` in der App.
+- Die Schriften (Archivo Narrow, Inter) kommen noch von Google Fonts. Für die App lokal nach `www/fonts/` legen, sonst fehlen sie offline.
+- **Mikrofon auf Android**: Die WebView nutzt `getUserMedia`; Capacitor reicht die Berechtigungsanfrage der WebView an Android weiter. Im `AndroidManifest.xml` nötig: `RECORD_AUDIO` und `MODIFY_AUDIO_SETTINGS`. iOS: `NSMicrophoneUsageDescription` in `Info.plist`.
+- **Audioquelle**: Die WebView wählt die Android-Quelle selbst. Für `UNPROCESSED` (sonst `VOICE_RECOGNITION`) braucht es später ein natives Plugin. Das wird **nur in `audioInput.js`** eingehängt, Schnittstelle `start(ctx)`/`stop()` bleibt gleich. `FFAudioInput.settings()` zeigt, was tatsächlich eingestellt wurde.
+- Der `AudioContext` muss in einer Nutzergeste angelegt bzw. fortgesetzt werden, **synchron vor dem ersten `await`**, sonst bleibt `resume()` hängen. Nie auf `resume()` warten.
+- Beim Verlassen des Tuners und wenn die App in den Hintergrund geht (`visibilitychange`), wird das Mikrofon geschlossen. Das gilt auch für spätere Mikrofon-Funktionen (Android zeigt sonst dauerhaft den Mikrofon-Hinweis).
 
-- **Tonerkennung übers Mikrofon**: Note auf der echten Gitarre spielen statt tippen.
-- **Eingebauter Tuner**.
-- Beide sollen **dieselbe Pitch-Detection** nutzen (ein gemeinsames Modul über `getUserMedia` + AudioWorklet/`AnalyserNode`). Für Capacitor wird die Mikrofon-Berechtigung nötig (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`).
+## Stimmgerät (fertig) und Tonerkennung (geplant)
+
+- **Stimmgerät** (`#tuner`, Button „Stimmgerät“ auf der Startseite, auch während des Grundlagen-Pfads erreichbar): Auto-Modus wählt die nächstliegende Saite der Stimmung, Antippen einer Saite legt sie fest und spielt den Referenzton im eingestellten Kammerton. Nadel ±50 Cent, grün bei ±5 Cent (`IN_TUNE`), darüber „x Halbtöne zu tief/hoch“. Kammerton 432/440/442 im Tuner und in den Einstellungen. Stimmungen in `TUNINGS` (bisher nur Standard).
+- **Tonerkennung übers Mikrofon** (geplant): Note auf der echten Gitarre spielen statt tippen. Nutzt dieselben Module: `PITCH.start(onPitch)` liefert Hz, Umrechnung mit `fToM()`.
 
 ### Vorgaben für die Pitch-Detection
 
@@ -94,4 +113,4 @@ Beim Ändern von gespeicherten Strukturen an bestehende Daten denken (Migration 
 | Kammerton | einstellbar, Standard 440 Hz (auch 442, 432) | Bands und Aufnahmen weichen ab |
 | Stimmungen | Standard zuerst, später Drop D und weitere | häufigste Abweichungen |
 
-„pitchy“ ist die einzige vorgesehene Abhängigkeit. Sie muss lokal im Projekt liegen (kein CDN), damit die App offline läuft.
+Umsetzung: MPM ist selbst in `pitch.js` geschrieben (ca. 40 Zeilen), statt „pitchy“ einzubinden. pitchy gibt es nur als ES-Modul mit Abhängigkeit (fft.js). Das bräuchte einen Build oder `type="module"`, und Letzteres läuft nicht per `file://`. Getestet mit synthetischen Gitarrentönen (D2 bis E5, 44,1 und 48 kHz, Grundton nur 5 % Anteil): alle auf unter 1 Cent genau, keine Oktavfehler. Wenn pitchy doch gewünscht ist, dann lokal unter `www/vendor/` (kein CDN) und nur innerhalb von `pitch.js` verwenden.
