@@ -1,0 +1,8 @@
+{
+  "appId": "com.rohanmixing.fretforge",
+  "appName": "FretForge",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#17120f"
+  }
+}

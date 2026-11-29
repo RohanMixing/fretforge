@@ -1,0 +1,4 @@
+# Shell-Skripte immer mit LF, sonst laufen sie auf Mac/Linux nicht (z. B. android/gradlew)
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf

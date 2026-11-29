@@ -6,17 +6,17 @@ Ziel: Android-App (später iOS) mit **Capacitor**. Deshalb muss der Code komplet
 
 ## Aufbau
 
-Kein Framework, keine Abhängigkeiten, kein Build. Drei Dateien:
+Kein Framework, keine Abhängigkeiten, kein Build für die Web-App. Die Web-Dateien liegen in `www/` (das ist Capacitors `webDir`):
 
 | Datei | Aufgabe | kennt |
 |---|---|---|
-| [index.html](index.html) | App: HTML, CSS, UI und Spiellogik | beide Module |
-| [audioInput.js](audioInput.js) | **nur** Mikrofon-Zugriff (`getUserMedia`, Fehlercodes), global `FFAudioInput` | nichts |
-| [pitch.js](pitch.js) | **nur** Pitch-Detection (MPM, Gate, Anschlag, Median), global `FFPitch` | nichts (bekommt einen AudioNode) |
+| [www/index.html](www/index.html) | App: HTML, CSS, UI und Spiellogik | beide Module |
+| [www/audioInput.js](www/audioInput.js) | **nur** Mikrofon-Zugriff (`getUserMedia`, Fehlercodes), global `FFAudioInput` | nichts |
+| [www/pitch.js](www/pitch.js) | **nur** Pitch-Detection (MPM, Gate, Anschlag, Median), global `FFPitch` | nichts (bekommt einen AudioNode) |
 
 Die Module sind **klassische Scripts mit globalem Namespace, keine ES-Module**: `<script src>` funktioniert auch beim direkten Öffnen per `file://` (ES-Module nicht) und in der Capacitor-WebView. Sie werden vor dem Haupt-Script geladen. Trennung einhalten: Mikrofon-Code nur in `audioInput.js`, Erkennung nur in `pitch.js`, Texte/DOM nur in `index.html`.
 
-Lokal testen: `.claude/launch.json` startet `python -m http.server 8765`. Auf `localhost` ist `getUserMedia` verfügbar, ohne Mikrofon lässt es sich mit einem Oszillator über `MediaStreamDestination` vortäuschen. `FFPitch.mpm(buffer, sampleRate)` ist eine reine Funktion und direkt mit synthetischen Signalen testbar.
+Lokal testen: `.claude/launch.json` startet `python -m http.server 8765 --directory www`. Auf `localhost` ist `getUserMedia` verfügbar, ohne Mikrofon lässt es sich mit einem Oszillator über `MediaStreamDestination` vortäuschen. `FFPitch.mpm(buffer, sampleRate)` ist eine reine Funktion und direkt mit synthetischen Signalen testbar.
 
 Aufbau von index.html:
 
@@ -83,14 +83,28 @@ Beim Ändern von gespeicherten Strukturen an bestehende Daten denken (Migration 
 
 **Querformat am Handy ist der Hauptfall** (Griffbrett braucht Breite). Änderungen immer auch bei niedriger Höhe (`max-height:440px`) prüfen; Hochformat und Desktop müssen weiter funktionieren. Linkshänder-Modus spiegelt das Griffbrett (`direction:rtl`).
 
-## Capacitor / offline
+## Capacitor / Android
 
-Als Nächstes wird die App mit Capacitor für Android verpackt (später iOS). Alles, was dafür jetzt schon gilt:
+Capacitor 8 ist eingerichtet: [capacitor.config.json](capacitor.config.json) (`appId` `com.rohanmixing.fretforge`, `webDir: "www"`), natives Projekt in `android/`. `node_modules/` und Build-Ausgaben sind nicht im Repo.
+
+**Voraussetzungen (Windows):** Node (`C:\Program Files\nodejs`), Android SDK (`%LOCALAPPDATA%\Android\Sdk`), **JDK 21** (`C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot`). Das Java 25 aus Android Studio funktioniert **nicht**: Gradle 8.14 bricht mit „Unsupported class file major version 69“ ab. JDK 21 nur per `JAVA_HOME` für den Build setzen, nicht in `gradle.properties` (Pfad ist rechnerabhängig).
+
+**Bauen und aufs Handy** (USB-Debugging an, Gerät in `adb devices` als `device`):
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot"
+npx cap sync android                       # www/ -> android/app/src/main/assets/public
+cd android; .\gradlew.bat assembleDebug; cd ..
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r android\app\build\outputs\apk\debug\app-debug.apk
+```
+
+Nach jeder Änderung in `www/` erst `npx cap sync android`, sonst enthält die App den alten Stand. Getestet auf Samsung Galaxy S24+ (SM-S926U1).
+
+Regeln:
 
 - Keine Server-Abhängigkeit einbauen. Alles muss aus lokalen Dateien laufen, relative Pfade (`audioInput.js`, nicht `/audioInput.js`).
-- **Web-Dateien** (`index.html`, `audioInput.js`, `pitch.js`, später Schriften/Icons) beim Einrichten nach `www/` verschieben und in `capacitor.config` als `webDir: 'www'` eintragen. Nicht `webDir: '.'`, sonst landet `android/` in der App.
-- Die Schriften (Archivo Narrow, Inter) kommen noch von Google Fonts. Für die App lokal nach `www/fonts/` legen, sonst fehlen sie offline.
-- **Mikrofon auf Android**: Die WebView nutzt `getUserMedia`; Capacitor reicht die Berechtigungsanfrage der WebView an Android weiter. Im `AndroidManifest.xml` nötig: `RECORD_AUDIO` und `MODIFY_AUDIO_SETTINGS`. iOS: `NSMicrophoneUsageDescription` in `Info.plist`.
+- Die Schriften (Archivo Narrow, Inter) kommen noch von Google Fonts. Ohne Internet fällt die App auf Systemschriften zurück. Für echtes Offline lokal nach `www/fonts/` legen.
+- **Mikrofon auf Android**: `AndroidManifest.xml` hat `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` und `android.hardware.microphone` (nicht Pflicht). Capacitor reicht die Berechtigungsanfrage der WebView an Android weiter, der Dialog kommt beim ersten Öffnen des Stimmgeräts. iOS später: `NSMicrophoneUsageDescription` in `Info.plist`.
 - **Audioquelle**: Die WebView wählt die Android-Quelle selbst. Für `UNPROCESSED` (sonst `VOICE_RECOGNITION`) braucht es später ein natives Plugin. Das wird **nur in `audioInput.js`** eingehängt, Schnittstelle `start(ctx)`/`stop()` bleibt gleich. `FFAudioInput.settings()` zeigt, was tatsächlich eingestellt wurde.
 - Der `AudioContext` muss in einer Nutzergeste angelegt bzw. fortgesetzt werden, **synchron vor dem ersten `await`**, sonst bleibt `resume()` hängen. Nie auf `resume()` warten.
 - Beim Verlassen des Tuners und wenn die App in den Hintergrund geht (`visibilitychange`), wird das Mikrofon geschlossen. Das gilt auch für spätere Mikrofon-Funktionen (Android zeigt sonst dauerhaft den Mikrofon-Hinweis).
