@@ -288,6 +288,56 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
 .psub.locked{opacity:.45;cursor:default}
 .lkeys{margin-top:8px}
 .empty{background:var(--bg);border-radius:12px;padding:24px;text-align:center;color:var(--mute)}
+/* ---------- Sitzung beenden ---------- */
+.homebar{grid-column:1/-1;display:flex;justify-content:flex-end;margin-bottom:calc(8px - clamp(18px,4vw,56px))}
+.endbtn{height:38px;min-width:38px;color:var(--mute)}
+.endbtn:hover{color:var(--ink);border-color:var(--acc)}
+.endbtn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+.endbtn span{position:static;width:auto;height:auto;clip:auto}
+@media(max-width:700px){.endbtn{padding:0 12px}}
+/* Handy quer: Platz für die Zeile mit „Sitzung beenden“ an Rändern und Kartenhöhe einsparen */
+@media(max-height:440px){#app{padding-bottom:6px}.home{padding-block:0}.homebar{margin-bottom:calc(4px - clamp(18px,4vw,56px))}.home .mode{min-height:46px}.home .menu{gap:6px}}
+.ended{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}
+.ended h1{font:700 clamp(40px,8vw,64px)/1 'Archivo Narrow',sans-serif;margin:0}
+.ended h1 span{color:var(--acc)}
+.ended p{margin:0;color:var(--mute);max-width:34ch}
+/* ---------- Modus-Karten und „Auf der Gitarre spielen“ ---------- */
+.modes{display:flex;flex-direction:column;gap:inherit}
+/* Handy quer: Finden | Benennen nebeneinander, Spielen darunter über die volle Breite (gleiche Höhe wie vorher 2 Karten) */
+@media(max-height:440px){.modes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.modes .mode[data-start=play]{grid-column:1/-1}.modes .mode .lockt{display:none}}
+.plmic{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}
+.plmic::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--mute);opacity:.5}
+.plmic.on::before{background:var(--ok);opacity:1}
+.plmic.hear{color:var(--ink)}
+.plmic.hear::before{background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 30%,transparent)}
+.plmic.off{color:var(--bad)}.plmic.off::before{background:var(--bad);opacity:1}
+.plmic.pause{opacity:.6}   /* Pause nach der Antwort: grau, hört noch nicht zu */
+/* Während der Aufgabe: Griffbrett verborgen, an seiner Stelle eine Zeile „G♯ | G-Saite (3.)“: links groß die
+   Zielnote (♯/♭ gehört zur Note), rechts senkrecht zentriert die Saite. Die Fläche deckt Bundzahlen + Griffbrett ab
+   (gleiche Größe, nichts springt). Größen setzt fitBig() per JS als --nf (Note), --lf (Saite), --g (Abstand),
+   damit die breiteste Note plus das längste Saiten-Label (DE und EN) immer passen. Werte hier sind nur Startwerte. */
+.plbig{display:none}
+.play.playg.ask .plbig{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:var(--g,20px);position:absolute;inset:0;z-index:2;
+  padding:0 4%;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.play.playg.ask #board,.play.playg.ask #nums{visibility:hidden}
+.play.playg.ask .q{display:none}   /* die Note steht groß in der Fläche, oben nur die Anweisung */
+#plBigN{font:700 var(--nf,120px)/1 'Archivo Narrow',sans-serif;color:var(--ink);white-space:nowrap;flex:none;transition:color .15s}
+#plBigS{font:600 var(--lf,20px)/1.25 Inter,sans-serif;color:var(--mute);white-space:nowrap;flex:none;padding-left:var(--g,20px);border-left:2px solid var(--line)}
+/* Messhilfe für fitBig(): unsichtbar, gleiche Schriften wie oben, feste 100px */
+.plmeas{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap}
+.plmeas b{font:700 100px/1 'Archivo Narrow',sans-serif}.plmeas span{font:600 100px/1.25 Inter,sans-serif}
+/* Rückmeldung: kurzer grüner/roter Flash in dieser Fläche, danach ersetzt das Griffbrett mit dem Ergebnis die Note */
+.plbig.flash-ok{animation:bigOk .45s ease-out forwards;border-color:var(--ok)}.plbig.flash-ok #plBigN{color:var(--ok)}
+.plbig.flash-bad{animation:bigBad .45s ease-out forwards;border-color:var(--bad)}.plbig.flash-bad #plBigN{color:var(--bad)}
+@keyframes bigOk{from{background:color-mix(in srgb,var(--ok) 45%,var(--panel))}to{background:color-mix(in srgb,var(--ok) 14%,var(--panel))}}
+@keyframes bigBad{from{background:color-mix(in srgb,var(--bad) 45%,var(--panel))}to{background:color-mix(in srgb,var(--bad) 14%,var(--panel))}}
+@media(prefers-reduced-motion:reduce){.plbig.flash-ok{animation:none;background:color-mix(in srgb,var(--ok) 25%,var(--panel))}.plbig.flash-bad{animation:none;background:color-mix(in srgb,var(--bad) 25%,var(--panel))}}
+.play.playg .q.ok{color:var(--ok)}.play.playg .q.bad{color:var(--bad)}
+.rng{align-items:center;gap:10px}.rng input{width:min(220px,50vw);accent-color:var(--acc)}.rng b{font-variant-numeric:tabular-nums;min-width:4ch}
+.plmsg{max-width:none;flex-direction:row;flex-wrap:wrap;justify-content:center;text-align:left}
+@media(max-height:440px){#plTune{min-height:36px;padding:0 12px}}
+/* Hochformat: Rückmeldung („Gehört: …“) als eigene volle Zeile unter Note und Knöpfen statt schmaler Spalte */
+@media(max-width:600px){.play.playg .prompt{gap:8px 12px}.play.playg .sub{flex-basis:100%;order:9}}
 /* ---------- Stimmgerät ---------- */
 .tunerv{display:flex;flex-direction:column;gap:12px;flex:1}
 .tunerv .vhead .seg button{min-height:36px;padding:0 10px;font-size:14px}
@@ -333,6 +383,11 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
   </svg>
   <h1>Fret<span>Forge</span></h1>
   <p class="by">by Rohan</p>
+</div>
+<div class="ended" id="ended" hidden role="dialog" aria-labelledby="endedT">
+  <h1 id="endedT">Fret<span>Forge</span></h1>
+  <p data-en="Session ended. You can close this tab now.">Sitzung beendet. Du kannst diesen Tab jetzt schließen.</p>
+  <button class="pri" id="endedBack" data-en="Keep practising">Weiter üben</button>
 </div>
 <div id="app">
   <section class="onb" id="onb" hidden>
@@ -388,6 +443,9 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
   </section>
 
   <section class="home" id="home">
+    <div class="homebar">
+      <button class="icon endbtn" id="endSess"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span id="endSessT" data-en="End session">Sitzung beenden</span></button>
+    </div>
     <div class="hero">
       <svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true">
         <defs><radialGradient id="ember" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a"/><stop offset=".45" stop-color="#e0602a"/><stop offset="1" stop-color="#e0602a" stop-opacity="0"/></radialGradient></defs>
@@ -403,8 +461,11 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
     </div>
     <div class="menu">
       <button class="mode basics" id="basicsCard"></button>
+      <div class="modes">
       <button class="mode" data-start="find"><b data-en="Find">Finden</b><span data-en="A note is called out, you find it on the string.">Eine Note wird angesagt, du findest sie auf der Saite.</span><small class="lockt" data-en="Unlocks after the basics">Nach den Grundlagen freigeschaltet</small><i>›</i></button>
       <button class="mode" data-start="name"><b data-en="Name">Benennen</b><span data-en="A position flashes, you say which note it is.">Eine Position blinkt, du sagst, welche Note es ist.</span><small class="lockt" data-en="Unlocks after the basics">Nach den Grundlagen freigeschaltet</small><i>›</i></button>
+      <button class="mode" data-start="play"><b data-en="Play on guitar">Auf der Gitarre spielen</b><span data-en="A note and its position are shown, you play it on your guitar. Uses the microphone.">Eine Note samt Position wird gezeigt, du spielst sie auf deiner Gitarre. Nutzt das Mikrofon.</span><small class="lockt" data-en="Unlocks after the basics">Nach den Grundlagen freigeschaltet</small><i>›</i></button>
+      </div>
       <div class="chrow">
         <button class="icon toggle" id="hCh"><span>Challenge</span> <em id="hChV">aus</em></button>
         <button class="icon" id="hTun"><span data-en="Tuner">Stimmgerät</span></button>
@@ -423,6 +484,7 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
     <div class="tabs" role="tablist">
       <button data-mode="find" role="tab" data-en="Find">Finden</button>
       <button data-mode="name" role="tab" data-en="Name">Benennen</button>
+      <button data-mode="play" role="tab" data-en="Play">Spielen</button>
     </div>
     <div class="hud"><span><b id="sc">0/0</b><span class="lg" data-en=" correct"> richtig</span></span><span><span data-en="Streak">Serie</span> <b id="sk">0</b></span><span id="limW" hidden><b id="pts" class="hearts">0</b> <span id="ptsL">Pkt</span> <b id="mul" class="mul"></b></span></div>
     <button class="icon" id="histBtn">
@@ -436,12 +498,16 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
   <div class="prompt">
     <div class="q" id="q">–</div>
     <div class="sub" id="sub"></div>
+    <span class="plmic" id="plMic" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="plMicT" data-en="listening">hört zu</span></span>
+    <button class="ghost" id="plTune" hidden data-en="Tune guitar">Gitarre stimmen</button>
     <button class="ghost" id="show" data-en="Show answer">Lösung zeigen</button>
   </div>
+  <div class="tnmsg plmsg" id="plMsg" hidden></div>
   <div class="prog"><i id="bar"></i></div>
   <div class="timer" id="timer" hidden><i id="tbar"></i></div>
 
   <div style="position:relative">
+    <div class="plbig" id="plBig" aria-live="polite"><b id="plBigN"></b><span id="plBigS"></span><i class="plmeas" aria-hidden="true"><b id="plMeasN"></b> <span id="plMeasS"></span></i></div>
     <div class="cd" id="cd" hidden><b id="cdN">3</b></div>
     <div class="nums" id="nums"></div>
     <div class="board" id="board"></div>
@@ -464,6 +530,8 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
       <div class="row"><span>Challenge</span><div class="seg" data-k="cm"><button data-v="off" data-en="Off">Aus</button><button data-v="points" data-en="Points">Punkte</button><button data-v="survival">Survival</button></div></div>
       <div class="row"><span data-en="Start pace">Start-Tempo</span><div class="seg" data-k="start"><button data-v="3">3 s</button><button data-v="5">5 s</button><button data-v="8">8 s</button></div></div>
       <div class="row"><span data-en="Round">Runde</span><div class="seg" data-k="len"><button data-v="20">20</button><button data-v="50">50</button><button data-v="100">100</button><button data-v="0" data-en="Endless">Endlos</button></div></div>
+      <div class="row"><span data-en="Pause after answer (guitar)">Pause nach Antwort (Gitarre)</span><div class="seg rng"><input type="range" id="ppause" min="0.3" max="2" step="0.1" aria-label="Pause nach Antwort"><b id="ppauseV"></b></div></div>
+      <p class="note" data-en="Play on guitar: after each answer the app stops listening for this long, so the string can ring out without counting as a new note.">Auf der Gitarre spielen: Nach jeder Antwort hört die App so lange nicht zu, damit die Saite ausklingen kann, ohne als neue Note zu zählen.</p>
       <p class="note" data-en="Points: the bar is your point value and shrinks but never runs out, so you can always answer. Fast answers score more, every 5-streak raises the multiplier, and the pace adapts to you. Survival: 3 lives, 6 s per note at the start, 10 % faster every 10 notes (down to 1 s). Wrong or too slow costs a life. Start pace and round length do not apply.">Punkte: Der Balken ist dein Punktewert und schrumpft, wird aber nie leer, du kannst also immer antworten. Schnell gibt viele Punkte, jede 5er-Serie erhöht den Multiplikator, das Tempo passt sich dir an. Survival: 3 Leben, am Anfang 6 s pro Note, alle 10 Noten 10 % schneller (bis 1 s). Falsch oder zu langsam kostet ein Leben. Start-Tempo und Rundenlänge gelten hier nicht.</p>
       <p class="note" data-en="The app remembers which notes you often get wrong and asks them more often.">Die App merkt sich, welche Noten du oft falsch hast, und fragt die öfter ab.</p>
       <div class="acts"><button class="ghost" id="pathReset" data-en="Restart basics path">Grundlagen neu starten</button><button class="ghost" id="reset" data-en="Delete all data">Alle Daten löschen</button><button class="pri" id="done" data-en="Done">Fertig</button></div>
@@ -488,7 +556,7 @@ select{min-height:40px;border-radius:9px;border:1px solid var(--line);background
     <div class="card wide" role="dialog" aria-label="Verlauf">
       <div class="hhead"><h2 id="hT">Verlauf</h2><button class="ghost" id="hBack" style="white-space:nowrap;flex:none" hidden data-en="← All days">← Alle Tage</button></div>
       <div id="hMain">
-        <div class="seg" id="hF" style="margin-bottom:12px"><button data-v="all" data-en="All">Alle</button><button data-v="find" data-en="Find">Finden</button><button data-v="name" data-en="Name">Benennen</button></div>
+        <div class="seg" id="hF" style="margin-bottom:12px"><button data-v="all" data-en="All">Alle</button><button data-v="find" data-en="Find">Finden</button><button data-v="name" data-en="Name">Benennen</button><button data-v="play" data-en="Play">Spielen</button></div>
         <div id="hBody"></div>
       </div>
       <div id="hDet" hidden></div>
@@ -521,11 +589,17 @@ const $=id=>document.getElementById(id);
 
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign(d,v):d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const S=load('gbt-set',{mode:'find',str:[true,true,true,true,true,true],from:0,to:12,acc:'sharp',h:false,lefty:false,sound:true,len:50,ch:false,start:5,nat:false,a4:440,tuning:'std'});
+const S=load('gbt-set',{mode:'find',str:[true,true,true,true,true,true],from:0,to:12,acc:'sharp',h:false,lefty:false,sound:true,len:50,ch:false,start:5,nat:false,a4:440,tuning:'std',ppause:.8});
 if(!S.cm)S.cm=S.ch?'points':'off';
 if(S.cm==='hard')S.cm='survival';
 const SURV_START=6,SURV_STEP=10,SURV_FACTOR=.9,SURV_MIN=1;
-const survLim=lv=>Math.max(SURV_MIN,SURV_START*Math.pow(SURV_FACTOR,lv-1));
+/* Auf der Gitarre spielen: Toleranz in Cent; wie lange nach Ablauf der Zeit noch auf die Erkennung eines
+   rechtzeitigen Anschlags gewartet wird (Erkennung: 100 ms Anschlag + 150 ms stabil + Messraster, ca. 0,3–0,4 s);
+   Survival-Minimum in s. Die Pause nach jeder Antwort steht in S.ppause (Einstellungen, 0,3–2 s). */
+const PLAY_TOL=30,PLAY_LAT=.8,SURV_MIN_PLAY=2;
+const PLAY_FLASH=450;   // ms grüner/roter Flash in der Notenfläche, bevor das Griffbrett mit dem Ergebnis erscheint
+let revealT=0;
+const survLim=lv=>Math.max(S.mode==='play'?SURV_MIN_PLAY:SURV_MIN,SURV_START*Math.pow(SURV_FACTOR,lv-1));
 const ROUNDLEN=()=>S.cm==='survival'?0:S.len;
 S.h=false; // Notennamen immer englisch (B, nicht H)
 if(!S.lang)S.lang=/^de/i.test(navigator.language||'')?'de':'en';
@@ -608,11 +682,45 @@ function drawKeys(){
 
 /* ---------- Runde & Fragen ---------- */
 let R,Q,lastKey='',t0=0,busy=false;
+/* Spielen: Erkennung erst ab listenAt (performance.now()). Davor (Pause nach jeder Antwort) wird alles ignoriert,
+   und nur Anschläge, die NACH listenAt beginnen, werden gewertet. */
+let listenAt=0;
+const centTxt=c=>{const r=Math.round(c);return (r>=0?'+':'−')+Math.abs(r)+' ct'};   // kein „−0 ct“
+const ORD_EN=['1st','2nd','3rd','4th','5th','6th'];
+const strLabel=s=>L(`${SN[s]}-Saite (${s+1}.)`,`${SN[s]} string (${ORD_EN[s]})`);   // „G-Saite (3.)“
+/* Spielen: große Note immer mit EINEM Namen (♯, bei Einstellung „♭“ mit ♭), nie „G♯/A♭“ */
+const bigName=pc=>S.acc==='flat'?FL[pc]:SH[pc];
+/* Größe der Zeile „Note | Saite“ in #plBig an die Fläche anpassen. Gemessen wird mit den echten Schriften die
+   BREITESTE mögliche Note (alle ♯/♭-Namen) und das LÄNGSTE Saiten-Label in beiden Sprachen, nicht der aktuelle Text.
+   So hat jede Aufgabe dieselbe Größe und nichts wird je abgeschnitten.
+   Reihenfolge: Note möglichst hoch (78 % der Höhe). Reicht die Breite nicht (Hochformat), wird zuerst das Label
+   verkleinert (bis 11 px), erst danach die Note. */
+let bigRatio=null;
+function fitBig(){
+  const p=$('plBig'),W=p.clientWidth,H=p.clientHeight;if(!W||!H)return;   // nur sichtbar messbar
+  if(!bigRatio){
+    const wid=(el,list)=>{let m=0;for(const t of list){el.textContent=t;m=Math.max(m,el.getBoundingClientRect().width)}return m/100};
+    const labels=[];for(let s=0;s<6;s++)labels.push(`${SN[s]}-Saite (${s+1}.)`,`${SN[s]} string (${ORD_EN[s]})`);
+    const r={n:wid($('plMeasN'),[...new Set([...SH,...FL])]),l:wid($('plMeasS'),labels)};
+    if(!r.n||!r.l)return;bigRatio=r;
+  }
+  const padX=W*.04,g=Math.max(10,Math.min(28,W*.035));
+  const avail=W-2*padX-2*g-2-2;                                  // 2 Abstände (Lücke + Label-Einzug), Trennlinie, Rundung
+  const nWant=H*.78;
+  const lMax=Math.max(14,Math.min(32,H*.13));
+  const lf=Math.max(11,Math.min(lMax,(avail-bigRatio.n*nWant)/bigRatio.l));
+  const nf=Math.min(nWant,(avail-bigRatio.l*lf)/bigRatio.n);
+  p.style.setProperty('--nf',nf.toFixed(1)+'px');p.style.setProperty('--lf',lf.toFixed(1)+'px');p.style.setProperty('--g',g.toFixed(1)+'px');
+}
+/* neu messen, wenn die Webfonts geladen sind (andere Breiten) und wenn sich die Fläche ändert (Drehen, Fenster) */
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{bigRatio=null;fitBig()});
+if(window.ResizeObserver)new ResizeObserver(()=>fitBig()).observe($('plBig'));
 function newRound(){
   R={total:0,right:0,streak:0,best:0,times:[],wrong:{},minLim:S.start,log:[],pts:0,lives:3,level:1};
   LIM=S.cm==='survival'?survLim(1):S.start;R.minLim=LIM;cancelAnimationFrame(raf);
   $('timer').hidden=$('limW').hidden=!CH();
   hideEl($('endSheet'));
+  if(S.mode==='play'&&!TEST){playActive=true;listenAt=0;playMicStart()}   // z. B. „Nochmal“ nach Rundenende oder nach dem Test
   hud();begin();
 }
 /* 3-2-1 vor der Challenge */
@@ -645,8 +753,9 @@ function candidates(){
     for(let f=S.from;f<=S.to;f++){
       const pc=(OPEN[s]+f)%12;
       if(S.nat&&SH[pc].length>1)continue;
-      if(S.mode==='find'){if(seen.has(pc))continue;seen.add(pc)}
-      list.push({s,f,pc,m:OPEN[s]+f,key:S.mode==='find'?s+':'+pc:s+'@'+f});
+      const byNote=S.mode==='find'||S.mode==='play';   // Aufgabe „Note auf Saite“, nicht „Position“
+      if(byNote){if(seen.has(pc))continue;seen.add(pc)}
+      list.push({s,f,pc,m:OPEN[s]+f,key:byNote?s+':'+pc:s+'@'+f});
     }
   });
   return list;
@@ -671,37 +780,52 @@ function next(){
     $('q').textContent=nm(Q.pc,true);
     sub.innerHTML=L(`Finde die Note auf <b>${strName(Q.s)}</b>`,`Find the note on <b>${strName(Q.s)}</b>`);
     shade(Q.s);
+  }else if(S.mode==='play'){
+    /* Griffbrett verborgen: an seiner Stelle „G♯ | G-Saite (3.)“. Die Saite muss vorgegeben sein, weil sie sich
+       aus der Tonhöhe nicht erkennen lässt. alts: alle Bünde dieser Note auf der Saite im Bundbereich (bei Bund 0
+       und 12 zwei Oktaven, beide zählen). Immer EIN Notenname (♭ nur bei Einstellung „♭“), damit die Größe passt. */
+    Q.alts=[];for(let f=S.from;f<=S.to;f++)if((OPEN[Q.s]+f)%12===Q.pc)Q.alts.push(f);
+    const big=$('plBig'),nmTxt=bigName(Q.pc);
+    big.classList.remove('flash-ok','flash-bad');
+    $('plBigN').textContent=nmTxt;$('plBigS').textContent=strLabel(Q.s);
+    $('q').textContent=nmTxt;$('q').classList.remove('ok','bad');   // oben ausgeblendet, solange .ask
+    sub.innerHTML=L('Spiel diese Note auf der angegebenen Saite','Play this note on the given string');
+    $('play').classList.add('ask');shade(Q.s);fitBig();
+    listenAt=Math.max(listenAt,performance.now());   // nichts werten, was vor dem Erscheinen der Frage angeschlagen wurde
+    if(PITCH.det&&PITCH.cb===onPlayPitch)setMic(micState());   // mit der neuen Note: „bereit“
   }else{
     $('q').textContent='?';
     sub.innerHTML=L(`Welche Note ist markiert? <b>${strName(Q.s)}, Bund ${Q.f}</b>`,`Which note is marked? <b>${strName(Q.s)}, fret ${Q.f}</b>`);
     shade();dot(Q.s,Q.f,'q');
   }
-  t0=performance.now();
+  t0=S.mode==='play'?listenAt:performance.now();   // Spielen: Zeit läuft erst ab Ende der Pause
   if(CH()){cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
 }
 const mulNow=()=>Math.min(5,1+Math.floor(R.streak/5));
 function ptsFor(t){return S.cm==='survival'?1:Math.max(5,Math.round(100*Math.pow(.5,t/LIM)))}
 function tick(){
   if(busy||!CH())return;
-  const t=(performance.now()-t0)/1000;
+  const t=Math.max(0,(performance.now()-t0)/1000);   // Spielen: t0 kann noch in der Zukunft liegen (Pause)
   const left=S.cm==='survival'?Math.max(0,1-t/LIM):Math.pow(.5,t/LIM); // Punkte: halbiert sich alle LIM Sekunden, wird nie 0
   const tb=$('tbar');tb.style.width=(left*100)+'%';
   tb.style.background=left>.5?'var(--ok)':left>.25?'var(--acc)':'var(--bad)';
   if(S.cm==='survival'&&left<=0){
+    /* Spielen: Es zählt der Zeitpunkt des Anschlags. Kam vor Ablauf ein Anschlag, kurz auf die Erkennung warten. */
+    if(S.mode==='play'&&PITCH.lastOnset>=listenAt&&t<LIM+PLAY_LAT){raf=requestAnimationFrame(tick);return}
     const sub=$('sub');sub.classList.add('warn');sub.innerHTML=L('<b>Zeit abgelaufen</b>','<b>Time\'s up</b>');
     grade(false,null,true);return;
   }
   raf=requestAnimationFrame(tick);
 }
-function adapt(ok){
-  const t=(performance.now()-t0)/1000;
+function adapt(ok,t){
   if(ok)LIM=Math.max(MINLIM,Math.min(LIM*.95,LIM*.6+t*1.5*.4)); // schneller -> knapper
   else LIM=Math.min(S.start,LIM*1.2);                           // Fehler -> mehr Luft
   R.minLim=Math.min(R.minLim,LIM);
 }
 function grade(ok,tap,timeout){
   busy=true;cancelAnimationFrame(raf);
-  const tAns=(performance.now()-t0)/1000;
+  /* Spielen: Antwortzeit bis zum Anschlag (tap.at), nicht bis zur Erkennung */
+  const tEnd=Math.max(t0,tap&&tap.at!=null?tap.at:performance.now()),tAns=(tEnd-t0)/1000;   // nie negativ (t0 nach Pause)
   R.log.push({s:Q.s,pc:Q.pc,ok,t:tAns,to:!!timeout});
   let gain=0,mul=1;
   if(S.cm==='survival'){
@@ -717,16 +841,39 @@ function grade(ok,tap,timeout){
     const sub=$('sub');
     sub.classList.toggle('warn',!ok);
     sub.innerHTML=ok?`<b>+${gain}</b> ${L('Punkte','points')}${mul>1?` <b>(×${mul})</b>`:''}`:(timeout?L('<b>Zeit abgelaufen</b> · 0 Punkte','<b>Time\'s up</b> · 0 points'):L('<b>0 Punkte</b> · Serie weg','<b>0 points</b> · streak lost'));
-    adapt(ok);
+    adapt(ok,tAns);
   }
   R.total++;
   const k=Q.s+':'+Q.pc,st=ST[k]||(ST[k]=[0,0]);
-  if(ok){R.right++;R.streak++;R.best=Math.max(R.best,R.streak);st[0]++;R.times.push(performance.now()-t0)}
+  if(ok){R.right++;R.streak++;R.best=Math.max(R.best,R.streak);st[0]++;R.times.push(tEnd-t0)}
   else{R.streak=0;st[1]++;R.wrong[k]=(R.wrong[k]||0)+1}
   store('gbt-stats',ST);
   if(S.mode==='find'){
     if(tap)dot(tap.s,tap.f,ok?'ok':'bad',nm(tap.pc));
     if(!ok)for(let f=0;f<=MAXF;f++)if((OPEN[Q.s]+f)%12===Q.pc)dot(Q.s,f,'hint',nm(Q.pc));
+  }else if(S.mode==='play'){
+    /* Erst grüner/roter Flash in der Notenfläche, dann ersetzt das Griffbrett die Note: richtige Position grün,
+       gespielte rot (angenommen auf der vorgegebenen Saite). Kein pluck(): das Mikrofon würde den App-Ton hören. */
+    const h=tap&&tap.heard,sub=$('sub'),fOk=h?h.f:Q.alts[0];
+    const big=$('plBig');big.classList.remove('flash-ok','flash-bad');void big.offsetWidth;big.classList.add(ok?'flash-ok':'flash-bad');
+    const myQ=Q;clearTimeout(revealT);
+    revealT=setTimeout(()=>{if(Q===myQ)$('play').classList.remove('ask')},PLAY_FLASH);
+    $('q').classList.toggle('ok',ok);$('q').classList.toggle('bad',!ok);
+    dot(Q.s,fOk,'ok',nm(Q.pc));
+    let msg='';
+    if(ok)msg=`<b>${L('Richtig','Correct')}</b> · ${L('Bund','fret')} ${fOk} · ${centTxt(h.dev)}`;
+    else if(h&&!timeout){
+      const semis=h.m-(OPEN[Q.s]+fOk),fPl=fOk+semis,name=nm(((h.m%12)+12)%12),n=Math.abs(semis),low=semis<0;
+      if(semis!==0&&fPl>=0&&fPl<=MAXF)dot(Q.s,fPl,'bad',name);
+      msg=semis===0
+        ?L(`Richtige Note, aber ${Math.abs(Math.round(h.dev))} Cent zu ${h.dev<0?'tief':'hoch'} – Gitarre stimmen?`,`Right note, but ${Math.abs(Math.round(h.dev))} cents ${h.dev<0?'flat':'sharp'} – tune your guitar?`)
+        :n%12===0
+        ?L(`Du hast ${name} gespielt – ${n===12?'eine Oktave':n/12+' Oktaven'} zu ${low?'tief':'hoch'}`,`You played ${name} – ${n===12?'one octave':n/12+' octaves'} too ${low?'low':'high'}`)
+        :L(`Du hast ${name} gespielt – ${n} ${n===1?'Bund':'Bünde'} zu ${low?'tief':'hoch'}`,`You played ${name} – ${n} fret${n===1?'':'s'} too ${low?'low':'high'}`);
+    }else if(!timeout)msg=L(`<b>Übersprungen</b> · ${nm(Q.pc)} ist Bund ${fOk}`,`<b>Skipped</b> · ${nm(Q.pc)} is fret ${fOk}`);
+    if(!CH()){sub.classList.toggle('warn',!ok);sub.innerHTML=msg}
+    else if(!ok&&msg)sub.innerHTML+=` · ${msg}`;
+    startPause();   // Nachklingen darf nicht als neue Note zählen
   }else{
     board.querySelector('.dot.q')?.remove();
     dot(Q.s,Q.f,ok?'ok':'bad',nm(Q.pc));
@@ -737,7 +884,9 @@ function grade(ok,tap,timeout){
   }
   hud();
   const my=R;
-  setTimeout(()=>{if(my!==R||!$('setSheet').hidden||!$('histSheet').hidden)return;if((S.cm==='survival'&&R.lives<=0)||(ROUNDLEN()&&R.total>=ROUNDLEN()))finish();else next()},ok?550:1500);
+  /* Spielen: nächste Note erst nach Flash + Ergebnis-Anzeige UND nach der Pause (dann ist sofort „bereit“) */
+  const wait=S.mode==='play'?Math.max(S.ppause*1000,PLAY_FLASH+(ok?700:1600)):(ok?550:1500);
+  setTimeout(()=>{if(my!==R||!$('setSheet').hidden||!$('histSheet').hidden)return;if((S.cm==='survival'&&R.lives<=0)||(ROUNDLEN()&&R.total>=ROUNDLEN()))finish();else next()},wait);
 }
 function hud(){
   $('sc').textContent=`${R.right}/${R.total}`;$('sk').textContent=R.streak;
@@ -832,6 +981,7 @@ function finish(){
 board.addEventListener('click',e=>{
   const c=e.target.closest('.c');if(!c)return;
   const s=+c.dataset.s,f=+c.dataset.f,m=OPEN[s]+f;
+  if(S.mode==='play')return;   // kein Ton: das Mikrofon hört mit
   if(S.mode==='name'||busy){pluck(m);return}
   pluck(m);
   if(s!==Q.s){const sub=$('sub');sub.classList.add('warn');sub.innerHTML=L(`Andere Saite. Gesucht ist <b>${strName(Q.s)}</b>`,`Wrong string. Looking for <b>${strName(Q.s)}</b>`);return}
@@ -842,11 +992,15 @@ keys.addEventListener('click',e=>{
   const pc=+b.dataset.pc;grade(pc===Q.pc,{pc});
 });
 $('show').addEventListener('click',()=>{if(!busy&&Q)grade(false,null)});
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;store('gbt-set',S);applyMode();newRound()}));
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.mode;store('gbt-set',S);applyMode();if(S.mode==='play')playMicStart();else playMicStop();newRound()}));
 function applyMode(){
   document.querySelectorAll('.tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.mode===S.mode);b.setAttribute('aria-selected',b.dataset.mode===S.mode)});
   keys.hidden=S.mode!=='name';
   $('play').classList.toggle('name',S.mode==='name');
+  $('plMic').hidden=$('plTune').hidden=S.mode!=='play';
+  $('play').classList.toggle('playg',S.mode==='play');
+  if(S.mode!=='play')$('play').classList.remove('ask');
+  if(S.mode!=='play')$('plMsg').hidden=true;
 }
 
 /* ---------- Einstellungen ---------- */
@@ -858,6 +1012,7 @@ function syncSet(){
     g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===cur))});
   $('strs').innerHTML=SN.map((n,s)=>`<button data-s="${s}" class="${S.str[s]?'on':''}" aria-pressed="${S.str[s]}">${s+1} · ${S.h&&s===1?'H':n}</button>`).join('');
   fromSel.value=S.from;toSel.value=S.to;
+  $('ppause').value=S.ppause;$('ppauseV').textContent=sec(S.ppause);
 }
 document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const k=g.dataset.k,v=b.dataset.v;
@@ -865,6 +1020,8 @@ document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',
 }));
 $('strs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=+b.dataset.s;S.str[s]=!S.str[s];syncSet()});
 fromSel.addEventListener('change',()=>S.from=+fromSel.value);
+/* Pause nach Antwort (Spielen), 0,3–2 s; gespeichert mit „Fertig“ wie alle Einstellungen */
+$('ppause').addEventListener('input',e=>{S.ppause=Math.max(.3,Math.min(2,+e.target.value));$('ppauseV').textContent=sec(S.ppause)});
 toSel.addEventListener('change',()=>S.to=+toSel.value);
 function openSet(){stopCountdown();busy=true;const rb=$('reset');rb.classList.remove('danger');rb.textContent=L('Alle Daten löschen','Delete all data');cancelAnimationFrame(raf);syncSet();hideEl($('endSheet'));$('setSheet').hidden=false}
 $('setBtn').addEventListener('click',openSet);
@@ -879,7 +1036,11 @@ $('reset').addEventListener('click',e=>{
   const b=e.currentTarget;
   if(!b.classList.contains('danger')){b.classList.add('danger');b.textContent=L('Wirklich alles löschen?','Really delete everything?');return}
   ST={};HIST=[];PATH={choice:null,done:[],unlocked:false};RK={rating:null,div:null,lastRanked:0,lastTest:'',hist:[]};
-  try{['gbt-stats','gbt-hist','gbt-last-find','gbt-last-name','gbt-path','gbt-rank','gbt-hs-find-survival','gbt-hs-name-survival'].forEach(k=>localStorage.removeItem(k))}catch(err){}
+  try{
+    ['gbt-stats','gbt-hist','gbt-path','gbt-rank'].forEach(k=>localStorage.removeItem(k));
+    /* alle Highscores und „letzte Runde“-Werte, für jeden Modus (auch Punkte-Highscores pro Rundenlänge) */
+    Object.keys(localStorage).filter(k=>/^gbt-(hs|last)-/.test(k)).forEach(k=>localStorage.removeItem(k));
+  }catch(err){}
   b.classList.remove('danger');b.textContent=L('Alles gelöscht','All deleted');
 });
 
@@ -951,7 +1112,7 @@ function renderDay(k){
     <div><b>${Math.round(d.pct)} %</b><span>${L('Ø Genauigkeit','Ø accuracy')}</span></div><div><b>${d.r?sec(d.avg):'–'}</b><span>${L('Ø Zeit','Ø time')}</span></div>
     <div><b>${best}</b><span>${L('beste Serie','best streak')}</span></div>${chs.length?`<div><b>${sec(Math.min(...chs.map(x=>x.lim)))}</b><span>${L('bestes Challenge-Tempo','best challenge pace')}</span></div>`:''}</div>`;
   h+=`<h3>${L('Runden','Rounds')}</h3>`+d.rs.map(x=>{const t=new Date(x.ts).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
-    return `<div class="rnd"><span>${t}</span><span>${x.m==='find'?L('Finden','Find'):L('Benennen','Name')} · ${x.n} ${L('Noten','notes')}${x.ch?` <small>· ${x.cm==='survival'||x.cm==='hard'?'Survival':L('Punkte','Points')}${x.pts!=null?' · '+x.pts+' '+(x.cm==='survival'?L('überlebt','survived'):L('Pkt','pts')):''}</small>`:''}</span><span>${Math.round(x.r/x.n*100)} %</span><span>${x.r?sec(x.st/x.r):'–'}</span></div>`}).join('');
+    return `<div class="rnd"><span>${t}</span><span>${x.m==='find'?L('Finden','Find'):x.m==='play'?L('Spielen','Play'):L('Benennen','Name')} · ${x.n} ${L('Noten','notes')}${x.ch?` <small>· ${x.cm==='survival'||x.cm==='hard'?'Survival':L('Punkte','Points')}${x.pts!=null?' · '+x.pts+' '+(x.cm==='survival'?L('überlebt','survived'):L('Pkt','pts')):''}</small>`:''}</span><span>${Math.round(x.r/x.n*100)} %</span><span>${x.r?sec(x.st/x.r):'–'}</span></div>`}).join('');
   h+=`<h3>${L('Pro Saite','Per string')}</h3>`+[0,1,2,3,4,5].map(s=>{const ok=d.rs.reduce((a,x)=>a+x.ps[s][0],0),n=d.rs.reduce((a,x)=>a+x.ps[s][1],0);if(!n)return '';
     const p=Math.round(ok/n*100),col=p>=85?'var(--ok)':p>=60?'var(--acc)':'var(--bad)';
     return `<div class="srow"><span>${strShort(s)}</span><div class="tr"><i style="width:${p}%;background:${col}"></i></div><span>${p} % · ${n} ${L('Noten','notes')}</span></div>`}).join('');
@@ -1022,6 +1183,7 @@ function setRating(r,src){
   return {old,oldDiv,r,div:RK.div,delta:old==null?0:r-old};
 }
 function rankFromRound(LG){
+  if(S.mode==='play')return {msg:L('Runden auf der Gitarre zählen nicht für den Rang. Er misst Tipp-Tempo, Spielen ist eine andere Fähigkeit.','Rounds on the guitar don\'t count for your rank. It measures tapping speed; playing is a different skill.')};
   const st=rankStatus();
   if(st==='none')return {msg:L('Noch kein Rang. Mach im Menü den Einstufungstest.','No rank yet. Take the placement test from the menu.')};
   if(st==='hold')return {msg:L('Dein Rang ist nach der Pause pausiert. Erst der Test, dann zählen Runden wieder.','Your rank is on hold after the break. Take the test first, then rounds count again.')};
@@ -1126,6 +1288,7 @@ function startTest(){
   TEST={plan:testPlan(),n1:6*TEST_PER,s2:false,saved:JSON.parse(JSON.stringify(S)),prev:RK.legacy?null:RK.rating,prevDiv:RK.div};
   Object.assign(S,{str:[true,true,true,true,true,true],from:0,to:12,cm:'off',nat:false,len:TEST.plan.length});drawKeys();
   $('play').classList.add('testing');
+  playActive=false;playMicStop();S.mode='find';applyMode();   // Test ist Finden + Benennen, ohne Mikrofon
   drawBoard();
   go('play');
   newRound();
@@ -1513,18 +1676,32 @@ $('lsBody').addEventListener('click',e=>{
 
 /* ---------- Mikrofon + Pitch-Detection (Module audioInput.js, pitch.js) ----------
    Hier nur die Verbindung: Mikrofon-Quelle -> Detektor -> Callback. Beide Module kennen die UI nicht. */
-const PITCH={det:null,
-  async start(onPitch){
-    this.stop();
+const PITCH={det:null,cb:null,pending:null,gen:0,
+  start(onPitch){
+    if(this.cb===onPitch&&(this.pending||(this.det&&FFAudioInput.active)))return this.pending||Promise.resolve(); // läuft schon / startet gerade
+    this.stop();this.cb=onPitch;const gen=this.gen;
     /* AudioContext synchron in der Nutzergeste anlegen/fortsetzen: nach dem await wäre die Geste weg. Nicht auf resume() warten. */
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
     if(ac.state==='suspended')ac.resume().catch(()=>{});
-    const {source}=await FFAudioInput.start(ac);
-    this.det=FFPitch.attach(source,onPitch);
+    return this.pending=FFAudioInput.start(ac).then(({source})=>{
+      if(gen!==this.gen)return;                       // inzwischen gestoppt: nichts anhängen
+      this.det=FFPitch.attach(source,onPitch);
+    }).catch(e=>{if(gen!==this.gen||(e&&e.code==='aborted'))return;throw e})  // überholter Start ist kein Fehler
+      .finally(()=>{if(gen===this.gen)this.pending=null});
   },
-  stop(){if(this.det){this.det.stop();this.det=null}FFAudioInput.stop()},
-  get on(){return FFAudioInput.active}
+  stop(){this.gen++;this.pending=null;if(this.det){this.det.stop();this.det=null}this.cb=null;FFAudioInput.stop()},
+  get on(){return FFAudioInput.active},
+  get plucks(){return this.det?this.det.plucks:0},          // Anzahl erkannter Anschläge (pitch.js)
+  get lastOnset(){return this.det?this.det.lastOnset:-1e9}  // Zeit des letzten Anschlags (Pegelsprung)
 };
+/* Fehlertexte zu den Codes aus audioInput.js, für Stimmgerät und Spielen */
+function micErrText(c){
+  return c==='denied'?L('Kein Zugriff aufs Mikrofon. Erlaube den Zugriff in den Einstellungen des Browsers bzw. der App.','No access to the microphone. Allow access in the browser or app settings.')
+    :c==='nomic'?L('Kein Mikrofon gefunden.','No microphone found.')
+    :c==='busy'?L('Das Mikrofon wird gerade von einer anderen App benutzt.','The microphone is in use by another app.')
+    :c==='unsupported'?L('Hier ist kein Mikrofon-Zugriff möglich.','Microphone access is not available here.')
+    :L('Das Mikrofon ließ sich nicht starten.','The microphone could not be started.');
+}
 
 /* ---------- Stimmgerät ---------- */
 const TUNINGS={std:{de:'Standard',en:'Standard',m:[64,59,55,50,45,40]}}; // wie OPEN: Index 0 = Saite 1 (hohe e). Später Drop D usw.
@@ -1575,22 +1752,19 @@ async function tunerStart(){
   try{await PITCH.start(onTunerPitch);if(!tnActive||document.hidden)tunerStop();else tunerIdle()} // Ansicht inzwischen verlassen?
   catch(e){
     $('tnStat').textContent='';
-    const c=e&&e.code; // Codes aus audioInput.js
-    tunerMsg(c==='denied'?L('Kein Zugriff aufs Mikrofon. Erlaube den Zugriff in den Einstellungen des Browsers bzw. der App.','No access to the microphone. Allow access in the browser or app settings.')
-      :c==='nomic'?L('Kein Mikrofon gefunden.','No microphone found.')
-      :c==='busy'?L('Das Mikrofon wird gerade von einer anderen App benutzt.','The microphone is in use by another app.')
-      :c==='unsupported'?L('Hier ist kein Mikrofon-Zugriff möglich.','Microphone access is not available here.')
-      :L('Das Mikrofon ließ sich nicht starten.','The microphone could not be started.'),true);
+    tunerMsg(micErrText(e&&e.code),true);
   }
 }
 let tnActive=false; // Stimmgerät-Ansicht offen (unabhängig von der Ein-/Ausblend-Animation)
 function tunerStop(){PITCH.stop()}
-function openTuner(){
+let tnFromPlay=false; // aus „Auf der Gitarre spielen“ geöffnet: „Zurück“ führt wieder dorthin
+function openTuner(fromPlay){
   if(TEST)endTest();stopCountdown();busy=true;cancelAnimationFrame(raf);hideEl($('endSheet'));
+  tnFromPlay=fromPlay===true;playActive=false;
   tnActive=true;tnCur=null;tnTuned=false;renderTunerStrings();go('tuner');tunerStart();
 }
-$('hTun').addEventListener('click',openTuner);
-$('tnBack').addEventListener('click',showHome);
+$('hTun').addEventListener('click',()=>openTuner(false));
+$('tnBack').addEventListener('click',()=>{if(tnFromPlay){tnActive=false;tunerStop();startMode('play')}else showHome()});
 $('tnMsg').addEventListener('click',e=>{if(e.target.id==='tnRetry')tunerStart()});
 $('tnStrs').addEventListener('click',e=>{
   const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
@@ -1604,6 +1778,82 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden)tunerStop();else if(!PITCH.on)tunerStart();
 });
 
+/* ---------- Auf der Gitarre spielen: Mikrofon und Bewertung ----------
+   Gleiche Pitch-Engine wie das Stimmgerät. Bewertet wird nur ein NEUER Anschlag (Pegelsprung), der nach
+   listenAt begann (Ende der Pause nach der letzten Antwort bzw. Erscheinen der Frage), und erst, wenn die
+   Tonhöhe stabil ist (pitch.js: 150 ms nach den 100 ms Anschlag). Ein abklingender Ton wird so nie gewertet.
+   Richtig: Note + Oktave einer der Positionen dieser Note auf der vorgegebenen Saite, ±PLAY_TOL Cent. */
+let playActive=false; // Spielansicht offen und Modus „play“ gewählt
+let readyT=0;
+function setMic(state){   // '' startet | 'pause' hört noch nicht zu | 'on' bereit | 'off' aus/Fehler
+  const el=$('plMic');el.classList.remove('on','off','hear','pause');if(state)el.classList.add(state);
+  $('plMicT').textContent=state==='off'?L('Mikrofon aus','mic off'):state==='on'?L('bereit','ready'):state==='pause'?L('Pause','paused'):L('Mikrofon startet …','starting mic …');
+}
+/* „bereit“ erst, wenn die Pause vorbei ist UND eine Note angezeigt wird (nicht während Ergebnis oder Countdown) */
+const micState=()=>performance.now()<listenAt||busy?'pause':'on';
+/* Pause nach jedem Ergebnis: Erkennung komplett ignorieren, Mikro grau, danach „bereit“ */
+function startPause(){
+  listenAt=performance.now()+S.ppause*1000;
+  clearTimeout(readyT);setMic('pause');
+  readyT=setTimeout(()=>{if(playActive&&PITCH.cb===onPlayPitch&&PITCH.det)setMic(micState())},S.ppause*1000+20);
+}
+function playMsg(html){
+  const el=$('plMsg');el.hidden=!html;
+  el.innerHTML=html?`<span>${html}</span><button class="pri" id="plRetry">${L('Nochmal','Try again')}</button>`:'';
+}
+async function playMicStart(){
+  if(!playActive||S.mode!=='play')return;
+  if(PITCH.on&&PITCH.cb===onPlayPitch){setMic(micState());return}
+  playMsg('');setMic('');
+  try{
+    await PITCH.start(onPlayPitch);
+    if(!playActive||S.mode!=='play'||document.hidden){playMicStop();return}  // inzwischen verlassen
+    if(PITCH.cb===onPlayPitch&&PITCH.det)setMic(micState());                   // sonst wurde dieser Start überholt
+  }catch(e){setMic('off');playMsg(micErrText(e&&e.code)+' '+L('Ohne Mikrofon gehen Finden und Benennen.','Find and Name work without a microphone.'))}
+}
+function playMicStop(){if(PITCH.cb===onPlayPitch)PITCH.stop();setMic('off')}
+function onPlayPitch(p){
+  const now=performance.now();
+  $('plMic').classList.toggle('hear',!!p&&now>=listenAt);
+  if(!p||busy||!playActive||S.mode!=='play'||!Q||TEST)return;
+  if(now<listenAt||p.at<listenAt)return;   // Pause, oder Anschlag vor Ende der Pause (Nachklingen): nie werten
+  if(!p.stable)return;                      // erst, wenn die Tonhöhe 150 ms stabil ist
+  const m=fToM(p.f),r=Math.round(m);
+  /* Zielposition: die Variante auf der vorgegebenen Saite, die dem Gehörten am nächsten liegt (Bund 0 oder 12) */
+  let f=Q.alts[0];for(const a of Q.alts)if(Math.abs(m-(OPEN[Q.s]+a))<Math.abs(m-(OPEN[Q.s]+f)))f=a;
+  const dev=(m-(OPEN[Q.s]+f))*100;
+  const late=S.cm==='survival'&&(p.at-t0)/1000>LIM;   // Anschlag erst nach Ablauf der Zeit
+  grade(Math.abs(dev)<=PLAY_TOL&&!late,{heard:{m:r,dev,f},at:p.at},late);
+}
+$('plMsg').addEventListener('click',e=>{if(e.target.id==='plRetry')playMicStart()});
+$('plTune').addEventListener('click',()=>openTuner(true));
+document.addEventListener('visibilitychange',()=>{
+  if(!playActive||S.mode!=='play')return;
+  if(document.hidden)playMicStop();else playMicStart();
+});
+
+/* ---------- Sitzung beenden (Startseite oben rechts) ----------
+   In der App: App.exitApp() aus @capacitor/app (über Capacitor.Plugins, kein Import nötig).
+   Im Browser darf eine Seite ihren Tab meist nicht schließen: dann Abschluss-Bildschirm. */
+let endTimer=0;
+function endReset(){clearTimeout(endTimer);$('endSess').classList.remove('danger');$('endSessT').textContent=L('Sitzung beenden','End session')}
+function endSession(){
+  tnActive=false;tunerStop();stopCountdown();cancelAnimationFrame(raf);
+  const C=window.Capacitor,App=C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.App;
+  if(App){App.exitApp();return}
+  try{window.close()}catch(e){}
+  setTimeout(()=>{if(!window.closed){$('ended').hidden=false;$('endedBack').focus()}},150);
+}
+$('endSess').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!b.classList.contains('danger')){   // erst nachfragen, wie bei „Alle Daten löschen“
+    b.classList.add('danger');$('endSessT').textContent=L('Nochmal tippen zum Beenden','Tap again to end');
+    clearTimeout(endTimer);endTimer=setTimeout(endReset,4000);return;
+  }
+  endReset();endSession();
+});
+$('endedBack').addEventListener('click',()=>{$('ended').hidden=true;showHome()});
+
 /* ---------- Startseite ---------- */
 function streakDays(){
   const set=new Set(HIST.map(x=>dayKey(x.ts)));let n=0;const d=new Date();
@@ -1612,6 +1862,7 @@ function streakDays(){
   return n;
 }
 function renderToday(){
+  endReset();
   const t=HIST.filter(x=>dayKey(x.ts)===dayKey(Date.now())),a=agg(t),st=streakDays();
   $('today').innerHTML=(t.length?L(`<span>Heute: <b>${a.rounds}</b> ${a.rounds===1?'Runde':'Runden'}</span><span><b>${Math.round(a.pct)} %</b> richtig</span>`,`<span>Today: <b>${a.rounds}</b> ${a.rounds===1?'round':'rounds'}</span><span><b>${Math.round(a.pct)} %</b> correct</span>`):L('<span>Heute noch nicht gespielt</span>','<span>Not played yet today</span>'))
     +(st>1?L(`<span><b>${st}</b> Tage in Folge</span>`,`<span><b>${st}</b> days in a row</span>`):'');
@@ -1620,12 +1871,14 @@ function renderToday(){
 }
 function showHome(){
   if(TEST)endTest();
-  tnActive=false;tunerStop();
+  tnActive=false;playActive=false;tunerStop();setMic('off');   // schließt auch das Mikrofon von „Spielen“
   stopCountdown();busy=true;cancelAnimationFrame(raf);
   hideEl($('endSheet'));go('home');renderToday();
 }
 function startMode(m){
   S.mode=m;store('gbt-set',S);applyMode();
+  playActive=true;
+  if(m==='play')playMicStart();else playMicStop();   // noch in der Nutzergeste: AudioContext darf starten
   go('play');newRound();
 }
 document.querySelectorAll('[data-start]').forEach(b=>b.addEventListener('click',()=>modesLocked()?openPath():startMode(b.dataset.start)));

@@ -12,12 +12,13 @@
   'use strict';
   /* Kein Sprach-Processing: das drückt gehaltene Töne weg oder lässt sie pumpen. */
   const CONSTRAINTS={audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}};
-  let stream=null,source=null;
+  let stream=null,source=null,tok=0; // tok: jeder start()/stop() zählt hoch; ein überholter start() gibt sein Mikrofon sofort wieder frei
 
   const supported=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 
   /* Fehler auf feste Codes abbilden, damit die UI nicht Browser-Fehlernamen kennen muss:
-     'denied' | 'nomic' | 'busy' | 'unsupported' | 'failed' */
+     'denied' | 'nomic' | 'busy' | 'unsupported' | 'failed'
+     'aborted': start() wurde von stop() oder einem neueren start() überholt (kein echter Fehler, UI ignoriert ihn) */
   function code(e){
     const n=e&&e.name;
     if(n==='NotAllowedError'||n==='SecurityError'||n==='PermissionDeniedError')return 'denied';
@@ -31,15 +32,19 @@
      nach dem await von getUserMedia ist die Geste weg. */
   async function start(ctx){
     if(source&&source.context===ctx)return {source,sampleRate:ctx.sampleRate,settings:settings()};
-    stop();
+    stop();const my=++tok;
     if(!supported())throw fail('unsupported');
-    try{stream=await navigator.mediaDevices.getUserMedia(CONSTRAINTS)}
-    catch(e){stream=null;throw fail(code(e),e)}
+    let s;
+    try{s=await navigator.mediaDevices.getUserMedia(CONSTRAINTS)}
+    catch(e){if(my!==tok)throw fail('aborted',e);throw fail(code(e),e)}
+    if(my!==tok){s.getTracks().forEach(t=>t.stop());throw fail('aborted')}   // inzwischen gestoppt oder neu gestartet
+    stream=s;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     source=ctx.createMediaStreamSource(stream);
     return {source,sampleRate:ctx.sampleRate,settings:settings()};
   }
   function stop(){
+    tok++;
     try{source&&source.disconnect()}catch(e){}
     if(stream)stream.getTracks().forEach(t=>t.stop());
     stream=source=null;
